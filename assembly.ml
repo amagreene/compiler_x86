@@ -37,9 +37,11 @@ type arg =
   | Sized of size * arg
   | LabelContents of string
   | Label of string
+  | RelLabel of string
 
 type instruction =
   | IMov of arg * arg
+  | ILea of arg * arg
   | IAdd of arg * arg
   | ISub of arg * arg
   | IMul of arg * arg
@@ -113,11 +115,13 @@ let rec arg_to_asm (a : arg) : string =
         (arg_to_asm a)
   | LabelContents s -> sprintf "[%s]" s
   | Label s -> s
+  | RelLabel s -> sprintf "[rel %s]" s
 ;;
 
 let rec i_to_asm (i : instruction) : string =
   match i with
   | IMov (dest, value) -> sprintf "  mov %s, %s" (arg_to_asm dest) (arg_to_asm value)
+  | ILea (dest, value) -> sprintf "  lea %s, %s" (arg_to_asm dest) (arg_to_asm value)
   | IAdd (dest, to_add) -> sprintf "  add %s, %s" (arg_to_asm dest) (arg_to_asm to_add)
   | ISub (dest, to_sub) -> sprintf "  sub %s, %s" (arg_to_asm dest) (arg_to_asm to_sub)
   | IMul (dest, to_mul) -> sprintf "  imul %s, %s" (arg_to_asm dest) (arg_to_asm to_mul)
