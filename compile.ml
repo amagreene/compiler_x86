@@ -366,7 +366,7 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
           | BTuple (args, _) -> List.concat (List.map flatten_bind args)
         in
         process_args binds @ wf_E body (merge_envs (List.concat (List.map flatten_bind binds)) env)
-  and wf_D d (env : scope_info name_envt) (tyenv : StringSet.t) =
+  and wf_D d (env : scope_info name_envt) =
     match d with
     | DFun (_, args, body, _) ->
         let rec dupe x args =
@@ -395,14 +395,14 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
           | BTuple (binds, _) :: rest -> arg_env (binds @ rest) env
         in
         process_args args @ wf_E body (arg_env args env)
-  and wf_G (g : sourcespan decl list) (env : scope_info name_envt) (tyenv : StringSet.t) =
+  and wf_G (g : sourcespan decl list) (env : scope_info name_envt) =
     let add_funbind (env : scope_info name_envt) d =
       match d with
       | DFun (name, args, _, loc) ->
           (name, (loc, Some (List.length args), Some (List.length args))) :: env
     in
     let env = List.fold_left add_funbind env g in
-    let errs = List.concat (List.map (fun d -> wf_D d env tyenv) g) in
+    let errs = List.concat (List.map (fun d -> wf_D d env) g) in
     (errs, env)
   in
   match p with
@@ -430,9 +430,8 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
             @ dupe_funbinds rest
       in
       let all_decls = List.flatten decls in
-      let initial_tyenv = StringSet.of_list ["Int"; "Bool"] in
       let help_G (env, exns) g =
-        let g_exns, funbinds = wf_G g env initial_tyenv in
+        let g_exns, funbinds = wf_G g env in
         (List.fold_left (fun xs x -> x :: xs) env funbinds, exns @ g_exns)
       in
       let env, exns = List.fold_left help_G (initial_env, dupe_funbinds all_decls) decls in
