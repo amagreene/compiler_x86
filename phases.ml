@@ -1,5 +1,6 @@
 open Printf
 open Exprs
+open Errors
 open Pretty
 open Assembly
 
@@ -81,7 +82,11 @@ let add_err_phase (log : 'b -> phase) (next : 'a -> 'b fallible) (cur_pipeline :
       | Ok new_val -> Ok (new_val, log new_val :: trace)
     with
     | Failure s -> Error ([Failure ("Compile error: " ^ s)], trace)
-    | err -> Error ([Failure ("Unexpected compile error: " ^ Printexc.to_string err)], trace) )
+    | err ->
+        if known_compiletime_exn err then
+          Error ([Failure (print_error err)], trace)
+        else
+          Error ([Failure ("Unexpected compile error: " ^ Printexc.to_string err)], trace) )
 ;;
 
 (* Adds another phase to the growing pipeline, using a function that should never fail.

@@ -38,7 +38,7 @@ let tgcerr name heap_size program input expected =
   name >:: test_err ~args:[string_of_int heap_size] ~std_input:input Naive program name expected
 ;;
 
-let tanf name program input expected =
+let tanf name program expected =
   name >:: fun _ -> assert_equal expected (anf (tag program)) ~printer:string_of_aprogram
 ;;
 
