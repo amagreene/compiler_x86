@@ -103,7 +103,11 @@ let add_phase (log : 'b -> phase) (next : 'a -> 'b) (cur_pipeline : 'a pipeline)
       Ok (new_val, log new_val :: trace)
     with
     | Failure s -> Error ([Failure ("Compile error: " ^ s)], trace)
-    | err -> Error ([Failure ("Unexpected compile error: " ^ Printexc.to_string err)], trace) )
+    | err ->
+        if known_compiletime_exn err then
+          Error ([Failure (print_error err)], trace)
+        else
+          Error ([Failure ("Unexpected compile error: " ^ Printexc.to_string err)], trace) )
 ;;
 
 let no_op_phase (cur_pipeline : 'a pipeline) = cur_pipeline
