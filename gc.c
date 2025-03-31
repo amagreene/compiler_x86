@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include "gc.h"
 
 typedef uint64_t SNAKEVAL;
 
@@ -8,8 +9,10 @@ void printHelp(FILE* out, SNAKEVAL val);
 extern uint64_t NUM_TAG_MASK;
 extern uint64_t CLOSURE_TAG_MASK;
 extern uint64_t TUPLE_TAG_MASK;
+extern uint64_t FWD_PTR_MASK;
 extern uint64_t CLOSURE_TAG;
 extern uint64_t TUPLE_TAG;
+extern uint64_t FWD_PTR_TAG;
 extern uint64_t NIL;
 extern uint64_t tupleCounter;
 extern uint64_t* STACK_BOTTOM;
@@ -25,7 +28,11 @@ void naive_print_heap(uint64_t* heap, uint64_t* heap_end) {
   }
 }
 
-// Implement the functions below
+/*
+
+COPY YOUR IMPLEMENTATION FROM GARTER
+
+*/
 
 void smarter_print_heap(uint64_t* from_start, uint64_t* from_end, uint64_t* to_start, uint64_t* to_end) {
   // Print out the entire heap (both semispaces), and
@@ -38,8 +45,8 @@ void smarter_print_heap(uint64_t* from_start, uint64_t* from_end, uint64_t* to_s
 
   Arguments:
     racer_val_addr: the *address* of some Racer value, which contains a Racer value,
-                     i.e. a tagged word.  
-                     It may or may not be a pointer to a heap-allocated value...
+                    i.e. a tagged word.  
+                    It may or may not be a pointer to a heap-allocated value...
     heap_top: the location at which to begin copying, if any copying is needed
 
   Return value:
@@ -71,7 +78,8 @@ uint64_t* gc(uint64_t* bottom_frame, uint64_t* top_frame, uint64_t* top_stack, u
 
   uint64_t* old_top_frame = top_frame;
   do {
-    for (uint64_t* cur_word = top_stack /* maybe need a +1 here? */; cur_word < top_frame; cur_word++) {
+    // CAREFULLY CONSIDER: do you need `top_stack + 1`?
+    for (uint64_t* cur_word = top_stack; cur_word < top_frame; cur_word++) {
       to_start = copy_if_needed(cur_word, to_start);
     }
     /* Shift to next stack frame:
@@ -83,8 +91,8 @@ uint64_t* gc(uint64_t* bottom_frame, uint64_t* top_frame, uint64_t* top_stack, u
     old_top_frame = top_frame;
     top_frame = (uint64_t*)(*top_frame);
   } while (old_top_frame <= bottom_frame); // Use the old stack frame to decide if there's more GC'ing to do
+  // CAREFULLY CONSIDER: Should this be `<=` or `<`?
 
   // after copying and GC'ing all the stack frames, return the new allocation starting point
   return to_start;       
 }
-

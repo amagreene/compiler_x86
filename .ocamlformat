@@ -10,3 +10,4 @@ if-then-else = k-r
 let-binding-spacing = double-semicolon
 sequence-style = terminator
 break-separators = after
+break-infix = wrap-or-vertical
