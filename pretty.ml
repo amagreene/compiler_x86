@@ -153,7 +153,8 @@ let string_of_program_with (depth : int) (print_a : 'a -> string) (p : 'a progra
       ExtString.String.join "\n\n" (List.map help decls)
       ^ "\n"
       ^ string_of_expr_with depth print_a body
-      ^ "\n" ^ print_a a
+      ^ "\n"
+      ^ print_a a
 ;;
 
 let string_of_program (p : 'a program) : string = string_of_program_with 1000 (fun _ -> "") p

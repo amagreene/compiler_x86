@@ -138,7 +138,8 @@ let print_trace (trace : phase list) : string list =
         ^ ExtString.String.join "\n"
             (List.map
                (fun (name, env) ->
-                 name ^ ":\n\t"
+                 name
+                 ^ ":\n\t"
                  ^ ExtString.String.join "\n\t"
                      (List.map (fun (name, arg) -> name ^ "=>" ^ arg_to_asm arg) env) )
                e )

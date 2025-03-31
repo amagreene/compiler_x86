@@ -1081,7 +1081,9 @@ let compile_to_string
   prog
   |> add_err_phase well_formed is_well_formed
   |> run_if (not no_builtins) (add_phase add_natives add_native_lambdas)
-  |> add_phase desugared desugar |> add_phase tagged tag |> add_phase renamed rename_and_tag
+  |> add_phase desugared desugar
+  |> add_phase tagged tag
+  |> add_phase renamed rename_and_tag
   |> add_phase anfed (fun p -> atag (anf p))
   |> add_phase locate_bindings (pick_alloc_strategy alloc_strat)
   |> add_phase result compile_prog
