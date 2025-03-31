@@ -100,9 +100,9 @@ let rec arg_to_asm (a : arg) : string =
   | Reg r -> r_to_asm r
   | RegOffset (n, r) ->
       if n >= 0 then
-        sprintf "[%s+%d]" (r_to_asm r) n
+        sprintf "[%s+%d]" (r_to_asm r) (word_size * n)
       else
-        sprintf "[%s-%d]" (r_to_asm r) (-1 * n)
+        sprintf "[%s-%d]" (r_to_asm r) (-1 * word_size * n)
   | RegOffsetReg (r1, r2, mul, off) ->
       sprintf "[%s + %s * %d + %d]" (r_to_asm r1) (r_to_asm r2) mul off
   | Sized (size, a) ->
