@@ -21,10 +21,12 @@ const uint64_t NUM_TAG_MASK     = 0x0000000000000001;
 const uint64_t BOOL_TAG_MASK    = 0x0000000000000007;
 const uint64_t TUPLE_TAG_MASK   = 0x0000000000000007;
 const uint64_t CLOSURE_TAG_MASK = 0x0000000000000007;
+const uint64_t FWD_PTR_TAG_MASK = 0x0000000000000007;
 const uint64_t NUM_TAG          = 0x0000000000000000;
 const uint64_t BOOL_TAG         = 0x0000000000000007;
 const uint64_t TUPLE_TAG        = 0x0000000000000001;
 const uint64_t CLOSURE_TAG      = 0x0000000000000005;
+const uint64_t FWD_PTR_TAG      = 0x0000000000000003;
 const uint64_t BOOL_TRUE        = 0xFFFFFFFFFFFFFFFF;
 const uint64_t BOOL_FALSE       = 0x7FFFFFFFFFFFFFFF;
 const uint64_t NIL              = ((uint64_t)NULL | TUPLE_TAG);
@@ -67,6 +69,7 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
     uint64_t *tup1 = (uint64_t*)(val1 - TUPLE_TAG);
     uint64_t *tup2 = (uint64_t*)(val2 - TUPLE_TAG);
     if (tup1[0] != tup2[0]) { return BOOL_FALSE; }
+    // we / 2, since tup1[0] is a SNAKEVAL!
     for (uint64_t i = 1; i <= tup1[0] / 2; i++) {
       if (equal(tup1[i], tup2[i]) == BOOL_FALSE)
         return BOOL_FALSE;
@@ -94,6 +97,8 @@ void printHelp(FILE *out, SNAKEVAL val) {
     uint64_t* addr = (uint64_t*)(val - CLOSURE_TAG);
     fprintf(out, "[%p - 5] ==> <function arity %ld, closed %ld, fn-ptr %p>",
             (uint64_t*)val, addr[0] / 2, addr[1] / 2, (uint64_t*)addr[2]);
+    // some of this commented-out code may be useful for debugging purposes
+
     /* fprintf(out, "\nClosed-over values:\n"); */
     /* for (uint64_t i = 0; i < addr[1] / 2; i++) { */
     /*   if (i > 0) { fprintf(out, "\n"); } */
@@ -104,10 +109,10 @@ void printHelp(FILE *out, SNAKEVAL val) {
     /*   } */
     /* } */
   }
-  /* else if ((val & TUPLE_TAG_MASK) == 3) { */
+  /* else if ((val & FWD_PTR_TAG_MASK) == FWD_PTR_TAG) { */
   /*   fprintf(out, "forwarding to "); */
   /*   fflush(out); */
-  /*   fprintf(out, "%p", (int*)(val - 3)); */
+  /*   fprintf(out, "%p", (int*)(val - FWD_PTR_TAG)); */
   /*   fflush(out); */
   /*   return; */
   /* } */
@@ -123,12 +128,14 @@ void printHelp(FILE *out, SNAKEVAL val) {
     /*   return; */
     /* } */
     // Mark this tuple: save its length locally, then mark it
+
+    // by storing as a SNAKEVAL, we buy ourselves one bit!
     uint64_t len = addr[0];
-    if (len & 0x1) { // actually, it's a forwarding pointer
+    if (len & NUM_TAG_MASK) { // actually, it's a forwarding pointer
       fprintf(out, "forwarding to %p", (uint64_t*)(len - 1));
       return;
     } else {
-      len /= 2; // length is encoded
+      len /= 2; // length is encoded as SNAKEVAL
     }
     /* fprintf(out, "Heap is:\n"); */
     /* naive_print_heap(HEAP, HEAP_END); */
@@ -286,7 +293,7 @@ void error(uint64_t code, SNAKEVAL val) {
     Does not actually allocate bytes_needed space.
 
   Side effect:
-    Also updates HEAP_END to point to the new end of the heap, if it's changed
+    Also updates HEAP and HEAP_END to point to the new location of the heap
 */
 uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame, uint64_t* cur_stack_top) {
   uint64_t* new_heap = (uint64_t*)calloc(HEAP_SIZE + 15, sizeof(uint64_t));
@@ -356,4 +363,3 @@ int main(int argc, char** argv) {
   free(HEAP);
   return 0;
 }
-
