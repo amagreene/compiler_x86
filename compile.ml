@@ -1007,9 +1007,122 @@ let free_vars (e : 'a aexpr) : StringSet.t =
 ;;
 
 let free_vars_cache (prog : 'a aprogram) : StringSet.t aprogram =
-  raise (NotYetImplemented "Implement free_vars_cache for racer")
+  let rec immexpr_free_vars_cache (e : 'a immexpr) (bound_vars : StringSet.t) : StringSet.t immexpr
+      =
+    match e with
+    | ImmNum (num, _) -> ImmNum (num, StringSet.empty)
+    | ImmBool (bool, _) -> ImmBool (bool, StringSet.empty)
+    | ImmId (str, _) ->
+        if StringSet.mem str bound_vars then
+          ImmId (str, StringSet.empty)
+        else
+          ImmId (str, StringSet.of_list [str])
+    | ImmNil _ -> ImmNil StringSet.empty
+  and cexpr_free_vars_cache (e : 'a cexpr) (bound_vars : StringSet.t) : StringSet.t cexpr =
+    match e with
+    | CIf (cond, thn, els, _) ->
+        let new_cond = immexpr_free_vars_cache cond bound_vars in
+        let new_thn = aexpr_free_vars_cache thn bound_vars in
+        let new_els = aexpr_free_vars_cache els bound_vars in
+        let cond_set = free_vars (ACExpr (CImmExpr cond)) in
+        let thn_set = free_vars thn in
+        let els_set = free_vars els in
+        CIf (new_cond, new_thn, new_els, StringSet.union (StringSet.union cond_set thn_set) els_set)
+    | CPrim1 (op, expr, _) ->
+        let new_expr = immexpr_free_vars_cache expr bound_vars in
+        let expr_set = free_vars (ACExpr (CImmExpr expr)) in
+        CPrim1 (op, new_expr, expr_set)
+    | CPrim2 (op, expr1, expr2, _) ->
+        let new_expr1 = immexpr_free_vars_cache expr1 bound_vars in
+        let expr1_set = free_vars (ACExpr (CImmExpr expr1)) in
+        let new_expr2 = immexpr_free_vars_cache expr2 bound_vars in
+        let expr2_set = free_vars (ACExpr (CImmExpr expr2)) in
+        CPrim2 (op, new_expr1, new_expr2, StringSet.union expr1_set expr2_set)
+    | CApp (func, args, call_type, _) ->
+        let new_func = immexpr_free_vars_cache func bound_vars in
+        let func_set = free_vars (ACExpr (CImmExpr func)) in
+        let args_set, new_args =
+          List.fold_right
+            (fun arg (old_set, old_args) ->
+              let new_arg = immexpr_free_vars_cache arg bound_vars in
+              let arg_set = free_vars (ACExpr (CImmExpr arg)) in
+              (StringSet.union arg_set old_set, new_arg :: old_args) )
+            args (StringSet.empty, [])
+        in
+        CApp (new_func, new_args, call_type, StringSet.union func_set args_set)
+    | CImmExpr immexpr -> CImmExpr (immexpr_free_vars_cache immexpr bound_vars)
+    | CTuple (items, _) ->
+        let items_set, new_items =
+          List.fold_right
+            (fun item (old_set, old_items) ->
+              let new_item = immexpr_free_vars_cache item bound_vars in
+              let item_set = free_vars (ACExpr (CImmExpr item)) in
+              (StringSet.union item_set old_set, new_item :: old_items) )
+            items (StringSet.empty, [])
+        in
+        CTuple (new_items, items_set)
+    | CGetItem (tuple, index, _) ->
+        let new_tuple = immexpr_free_vars_cache tuple bound_vars in
+        let new_index = immexpr_free_vars_cache index bound_vars in
+        let tuple_set = free_vars (ACExpr (CImmExpr tuple)) in
+        let index_set = free_vars (ACExpr (CImmExpr index)) in
+        CGetItem (new_tuple, new_index, StringSet.union tuple_set index_set)
+    | CSetItem (tuple, index, set_val, _) ->
+        let new_tuple = immexpr_free_vars_cache tuple bound_vars in
+        let new_index = immexpr_free_vars_cache index bound_vars in
+        let new_set_val = immexpr_free_vars_cache set_val bound_vars in
+        let tuple_set = free_vars (ACExpr (CImmExpr tuple)) in
+        let index_set = free_vars (ACExpr (CImmExpr index)) in
+        let set_val_set = free_vars (ACExpr (CImmExpr set_val)) in
+        CSetItem
+          ( new_tuple,
+            new_index,
+            new_set_val,
+            StringSet.union tuple_set (StringSet.union index_set set_val_set) )
+    | CLambda (args, body, _) ->
+        let new_bound_vars = StringSet.union (StringSet.of_list args) bound_vars in
+        let new_body = aexpr_free_vars_cache body new_bound_vars in
+        let body_set = free_vars body in
+        CLambda (args, new_body, body_set)
+  and aexpr_free_vars_cache (e : 'a aexpr) (bound_vars : StringSet.t) : StringSet.t aexpr =
+    match e with
+    | ASeq (expr1, expr2, _) ->
+        let new_expr1 = cexpr_free_vars_cache expr1 bound_vars in
+        let new_expr2 = aexpr_free_vars_cache expr2 bound_vars in
+        let expr1_set = free_vars (ACExpr expr1) in
+        let expr2_set = free_vars expr2 in
+        ASeq (new_expr1, new_expr2, StringSet.union expr1_set expr2_set)
+    | ALet (id, assign_val, body, _) ->
+        let new_assign_val = cexpr_free_vars_cache assign_val bound_vars in
+        let new_seen_vars = StringSet.add id bound_vars in
+        let new_body = aexpr_free_vars_cache body new_seen_vars in
+        let assign_val_set = free_vars (ACExpr assign_val) in
+        let body_set = free_vars body in
+        ALet (id, new_assign_val, new_body, StringSet.union assign_val_set body_set)
+    | ACExpr cexpr -> ACExpr (cexpr_free_vars_cache cexpr bound_vars)
+    | ALetRec (bindings, body, _) ->
+        let new_seen_vars, free_var_bindings, new_bindings =
+          List.fold_right
+            (fun binding (old_bound_vars, old_free_vars, old_bindings) ->
+              let id, assign_value = binding in
+              let seen_vars = StringSet.add id old_bound_vars in
+              let new_assign_value = cexpr_free_vars_cache assign_value bound_vars in
+              let assign_value_set = free_vars (ACExpr assign_value) in
+              ( seen_vars,
+                StringSet.union assign_value_set old_free_vars,
+                (id, new_assign_value) :: old_bindings ) )
+            bindings (bound_vars, StringSet.empty, [])
+        in
+        let new_body = aexpr_free_vars_cache body new_seen_vars in
+        let body_set = free_vars body in
+        ALetRec (new_bindings, new_body, StringSet.union free_var_bindings body_set)
+  in
+  match prog with
+  | AProgram (main, _) ->
+      let new_main = aexpr_free_vars_cache main StringSet.empty in
+      let main_env = free_vars main in
+      AProgram (new_main, main_env)
 ;;
-
 
 let rec update_env overall_env closure_tag append_value =
   match overall_env with
@@ -1114,43 +1227,42 @@ let count_vars e =
   helpA e
 ;;
 
-
 (* Returns the stack-index (in words) of the deepest stack index used for any
 of the variables in this expression *)
 let rec deepest_stack e env =
-let rec helpA e =
-  match e with
-  | ALet (name, bind, body, _) ->
-      List.fold_left max 0 [name_to_offset name; helpC bind; helpA body]
-  | ALetRec (binds, body, _) ->
-      List.fold_left max (helpA body) (List.map (fun (name, _) -> name_to_offset name) binds)
-  | ASeq (first, rest, _) -> max (helpC first) (helpA rest)
-  | ACExpr e -> helpC e
-and helpC e =
-  match e with
-  | CIf (c, t, f, _) -> List.fold_left max 0 [helpI c; helpA t; helpA f]
-  | CPrim1 (_, i, _) -> helpI i
-  | CPrim2 (_, i1, i2, _) -> max (helpI i1) (helpI i2)
-  | CApp (_, args, Native, _) -> List.fold_left max 0 (List.map helpI args)
-  | CApp (func, args, _, _) -> max (helpI func) (List.fold_left max 0 (List.map helpI args))
-  | CTuple (vals, _) -> List.fold_left max 0 (List.map helpI vals)
-  | CGetItem (t, _, _) -> helpI t
-  | CSetItem (t, _, v, _) -> max (helpI t) (helpI v)
-  | CLambda _ -> 0
-  | CImmExpr i -> helpI i
-and helpI i =
-  match i with
-  | ImmNil _ -> 0
-  | ImmNum _ -> 0
-  | ImmBool _ -> 0
-  | ImmId (name, _) -> name_to_offset name
-and name_to_offset name =
-  match find_opt env name with
-  | Some (RegOffset (words, RBP)) -> words / -1 (* negative because stack direction *)
-  | Some (RegOffset (words, RSP)) -> words
-  | _ -> 0
-in
-max (helpA e) 0 (* if only parameters are used, helpA might return a negative value *)
+  let rec helpA e =
+    match e with
+    | ALet (name, bind, body, _) ->
+        List.fold_left max 0 [name_to_offset name; helpC bind; helpA body]
+    | ALetRec (binds, body, _) ->
+        List.fold_left max (helpA body) (List.map (fun (name, _) -> name_to_offset name) binds)
+    | ASeq (first, rest, _) -> max (helpC first) (helpA rest)
+    | ACExpr e -> helpC e
+  and helpC e =
+    match e with
+    | CIf (c, t, f, _) -> List.fold_left max 0 [helpI c; helpA t; helpA f]
+    | CPrim1 (_, i, _) -> helpI i
+    | CPrim2 (_, i1, i2, _) -> max (helpI i1) (helpI i2)
+    | CApp (_, args, Native, _) -> List.fold_left max 0 (List.map helpI args)
+    | CApp (func, args, _, _) -> max (helpI func) (List.fold_left max 0 (List.map helpI args))
+    | CTuple (vals, _) -> List.fold_left max 0 (List.map helpI vals)
+    | CGetItem (t, _, _) -> helpI t
+    | CSetItem (t, _, v, _) -> max (helpI t) (helpI v)
+    | CLambda _ -> 0
+    | CImmExpr i -> helpI i
+  and helpI i =
+    match i with
+    | ImmNil _ -> 0
+    | ImmNum _ -> 0
+    | ImmBool _ -> 0
+    | ImmId (name, _) -> name_to_offset name
+  and name_to_offset name =
+    match find_opt env name with
+    | Some (RegOffset (words, RBP)) -> words / -1 (* negative because stack direction *)
+    | Some (RegOffset (words, RSP)) -> words
+    | _ -> 0
+  in
+  max (helpA e) 0 (* if only parameters are used, helpA might return a negative value *)
 ;;
 
 let rec replicate x i =
@@ -1191,591 +1303,592 @@ and reserve size tag =
 
 (* Compiles the body of the program (Our code starts here) 
    Introduces the invariant that the address for the end of the heap is stored at RSP + 0 *)
-   and compile_fun name args body (initial_env : arg name_envt tag_envt) tag =
-    let o_c_s_h_env = find initial_env tag in
-    let var_count = deepest_stack body o_c_s_h_env in
-    (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
-    let align_stack =
-      if var_count mod 2 = 1 then
-        var_count + 1
-      else
-        var_count
-    in
-    let stack_size = Int64.of_int ((word_size * align_stack) + 16) in
-    let prologue =
-      [ILabel name; IPush (Reg RBP); IMov (Reg RBP, Reg RSP); ISub (Reg RSP, Const stack_size)]
-      @ clean_stack_func (align_stack + 2)
-    in
-    let body =
-      [ILineComment "starting function execution"]
-      @ compile_aexpr body initial_env o_c_s_h_env (List.length args) false
-    in
-    let epilogue =
-      [ILineComment "cleaning up stack"; IMov (Reg RSP, Reg RBP); IPop (Reg RBP); IRet]
-    in
-    (prologue, body, epilogue)
-  
-  (* Compiles an ANFed SNAKE expression into an assembly instruction list. *)
-  and compile_aexpr (e : tag aexpr) overall_env current_env (num_args : int) (is_tail : bool) :
-      instruction list =
-    match e with
-    | ALet (id, assign_val, body, _tag) ->
-        let prelude = compile_cexpr assign_val overall_env current_env num_args is_tail in
-        let stack_idx =
-          match find_opt current_env id with
-          | None -> raise (InternalCompilerError (sprintf "Cannot find %s in environment" id))
-          | Some si -> si
-        in
-        let body = compile_aexpr body overall_env current_env num_args is_tail in
-        prelude @ [IMov (stack_idx, Reg RAX)] @ body
-    | ACExpr expr -> compile_cexpr expr overall_env current_env num_args is_tail
-    | ALetRec (bindings, body, _) ->
-        let bindings_instr =
-          List.concat
-            (List.map
-               (fun (id, assign_val) ->
-                 let new_env = [(id, Reg heap_reg)] @ current_env in
-                 let compiled_assign_val =
-                   compile_cexpr assign_val overall_env new_env num_args is_tail
-                 in
-                 let stack_idx =
-                   match find_opt current_env id with
-                   | None -> raise (InternalCompilerError (sprintf "Cannot find %s in environment" id))
-                   | Some si -> si
-                 in
-                 [ILineComment (sprintf "making lambda for %s" id)]
-                 @ compiled_assign_val
-                 @ [IMov (stack_idx, Reg RAX)] )
-               bindings )
-        in
-        let body = compile_aexpr body overall_env current_env num_args is_tail in
-        bindings_instr @ body
-    | ASeq (expr1, expr2, _) ->
-        let expr1_instr = compile_cexpr expr1 overall_env current_env num_args is_tail in
-        let expr2_instr = compile_aexpr expr2 overall_env current_env num_args is_tail in
-        expr1_instr @ expr2_instr
-  
-  (* Compiles a compound SNAKE expression into a list of assembly instructions. 
+and compile_fun name args body (initial_env : arg name_envt tag_envt) tag =
+  let o_c_s_h_env = find initial_env tag in
+  let var_count = deepest_stack body o_c_s_h_env in
+  (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
+  let align_stack =
+    if var_count mod 2 = 1 then
+      var_count + 1
+    else
+      var_count
+  in
+  let stack_size = Int64.of_int ((word_size * align_stack) + 16) in
+  let prologue =
+    [ILabel name; IPush (Reg RBP); IMov (Reg RBP, Reg RSP); ISub (Reg RSP, Const stack_size)]
+    @ clean_stack_func (align_stack + 2)
+  in
+  let body =
+    [ILineComment "starting function execution"]
+    @ compile_aexpr body initial_env o_c_s_h_env (List.length args) false
+  in
+  let epilogue =
+    [ILineComment "cleaning up stack"; IMov (Reg RSP, Reg RBP); IPop (Reg RBP); IRet]
+  in
+  (prologue, body, epilogue)
+
+(* Compiles an ANFed SNAKE expression into an assembly instruction list. *)
+and compile_aexpr (e : tag aexpr) overall_env current_env (num_args : int) (is_tail : bool) :
+    instruction list =
+  match e with
+  | ALet (id, assign_val, body, _tag) ->
+      let prelude = compile_cexpr assign_val overall_env current_env num_args is_tail in
+      let stack_idx =
+        match find_opt current_env id with
+        | None -> raise (InternalCompilerError (sprintf "Cannot find %s in environment" id))
+        | Some si -> si
+      in
+      let body = compile_aexpr body overall_env current_env num_args is_tail in
+      prelude @ [IMov (stack_idx, Reg RAX)] @ body
+  | ACExpr expr -> compile_cexpr expr overall_env current_env num_args is_tail
+  | ALetRec (bindings, body, _) ->
+      let bindings_instr =
+        List.concat
+          (List.map
+             (fun (id, assign_val) ->
+               let new_env = [(id, Reg heap_reg)] @ current_env in
+               let compiled_assign_val =
+                 compile_cexpr assign_val overall_env new_env num_args is_tail
+               in
+               let stack_idx =
+                 match find_opt current_env id with
+                 | None -> raise (InternalCompilerError (sprintf "Cannot find %s in environment" id))
+                 | Some si -> si
+               in
+               [ILineComment (sprintf "making lambda for %s" id)]
+               @ compiled_assign_val
+               @ [IMov (stack_idx, Reg RAX)] )
+             bindings )
+      in
+      let body = compile_aexpr body overall_env current_env num_args is_tail in
+      bindings_instr @ body
+  | ASeq (expr1, expr2, _) ->
+      let expr1_instr = compile_cexpr expr1 overall_env current_env num_args is_tail in
+      let expr2_instr = compile_aexpr expr2 overall_env current_env num_args is_tail in
+      expr1_instr @ expr2_instr
+
+(* Compiles a compound SNAKE expression into a list of assembly instructions. 
   The memory layout of a lambda is:
     [arity, code pointer, # of free vars, free var 1, free var 2, ...]
   
   Note that the arity and number of free vars in a function is stored as a SNAKEVAL instead of 
   a C integer. This is so that they aren't mistaken for pointers during garbage collection. *)
-  and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
-    match e with
-    | CLambda (args, body, lambda_tag) ->
-        let lambda_env = find overall_env lambda_tag in
-        let temp_name_start = sprintf "temp_%d" lambda_tag in
-        let temp_name_end = sprintf "temp_%d_end" lambda_tag in
-        let var_count = deepest_stack body lambda_env in
-        let args_length = List.length args in
-        let free_variables = StringSet.elements (free_vars (ACExpr e)) in
-        let num_free_vars = List.length free_variables in
-        let heap_addition = Int64.of_int ((4 + num_free_vars) * word_size) in
-        let move_args_into_closure_instr =
-          List.concat
-            (List.mapi
-               (fun i arg ->
-                 let arg_mov_value = find current_env arg in
-                 let reg15_offset = 3 + i in
-                 match arg_mov_value with
-                 | Reg heap_reg ->
-                     [ ILineComment (sprintf "moving in closure as var: %s" arg);
-                       IMov (Reg RAX, Reg heap_reg);
-                       IAdd (Reg RAX, Const closure_tag);
-                       IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ]
-                 | _ ->
-                     [ ILineComment (sprintf "moving: %s into closure" arg);
-                       IMov (Sized (QWORD_PTR, Reg RAX), arg_mov_value);
-                       IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ] )
-               free_variables )
-        in
-        let get_closure_args, _, _, new_env =
-          List.fold_left
-            (fun (old_instr, old_closure_index, old_stack_slot, old_env) variable ->
-              let new_instr =
-                [ ILineComment (sprintf "moving variable: %s" variable);
-                  IMov (Reg RAX, RegOffset (old_closure_index, scratch_reg));
-                  IMov (RegOffset (old_stack_slot, RBP), Reg RAX) ]
-                @ old_instr
-              in
-              let new_env = (variable, RegOffset (old_stack_slot, RBP)) :: old_env in
-              let new_closure_index = old_closure_index + 1 in
-              let new_stack_slot = old_stack_slot - 1 in
-              (new_instr, new_closure_index, new_stack_slot, new_env) )
-            ([], 3, -1, []) free_variables
-        in
-        let valid_env = new_env @ lambda_env in
-        let cur_heap_alignment = args_length + 4 in
-        let heap_alignment_in_words =
-          if cur_heap_alignment mod 2 == 0 then
-            cur_heap_alignment
-          else
-            cur_heap_alignment + 1
-        in
-        let total_heap_alignment = heap_alignment_in_words * word_size in
-        let garbage_collection = reserve total_heap_alignment lambda_tag in
-        (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
-        let align_stack =
-          if var_count mod 2 = 1 then
-            var_count + 1
-          else
-            var_count
-        in
-        let stack_size = Int64.of_int ((word_size * align_stack) + 16) in
-        let stack_size_in_words = align_stack + 2 in
-        [ IJmp (Label temp_name_end);
-          ILabel temp_name_start;
-          IPush (Reg RBP);
-          IMov (Reg RBP, Reg RSP);
-          ILineComment "Unpacking closure setup";
-          ISub (Reg RSP, Const (Int64.of_int (num_free_vars * word_size))) ]
-        @ clean_stack_func num_free_vars
-        @ [IMov (Reg scratch_reg, RegOffset (2, RBP)); ISub (Reg scratch_reg, Const 5L)]
-        @ get_closure_args
-        @ [ISub (Reg RSP, Const stack_size); ILineComment "Cleaning stack"]
-        @ clean_stack_func stack_size_in_words
-        @ [ ILineComment "Adding address of the end of the heap to the top of stack";
-            IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Const 16L);
-            (* move end of heap pointer to beginning of stack *)
-            ILineComment "starting function execution" ]
-        @ compile_aexpr body overall_env valid_env (List.length args) false
-        @ [ILineComment "cleaning up stack"; IMov (Reg RSP, Reg RBP); IPop (Reg RBP); IRet]
-        @ [ILabel temp_name_end]
-        @ garbage_collection
-        @ [ ILineComment "checking for out of memory before creating closure";
-            IMov (Reg R11, Const heap_addition);
-            IAdd (Reg R11, Reg heap_reg);
-            IMov (Reg R10, RelLabel heap_end_label);
-            ICmp (Reg R11, Reg R10);
-            IJge (Label err_out_of_memory);
-            ILineComment "filling in closure info";
-            (* The number of args that a lambda takes in will be stored a a SNAKEVAL, 
+and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
+  match e with
+  | CLambda (args, body, lambda_tag) ->
+      let lambda_env = find overall_env lambda_tag in
+      let temp_name_start = sprintf "temp_%d" lambda_tag in
+      let temp_name_end = sprintf "temp_%d_end" lambda_tag in
+      let var_count = deepest_stack body lambda_env in
+      let args_length = List.length args in
+      let free_variables = StringSet.elements (free_vars (ACExpr e)) in
+      let num_free_vars = List.length free_variables in
+      let heap_addition = Int64.of_int ((4 + num_free_vars) * word_size) in
+      let move_args_into_closure_instr =
+        List.concat
+          (List.mapi
+             (fun i arg ->
+               let arg_mov_value = find current_env arg in
+               let reg15_offset = 3 + i in
+               match arg_mov_value with
+               | Reg heap_reg ->
+                   [ ILineComment (sprintf "moving in closure as var: %s" arg);
+                     IMov (Reg RAX, Reg heap_reg);
+                     IAdd (Reg RAX, Const closure_tag);
+                     IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ]
+               | _ ->
+                   [ ILineComment (sprintf "moving: %s into closure" arg);
+                     IMov (Sized (QWORD_PTR, Reg RAX), arg_mov_value);
+                     IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ] )
+             free_variables )
+      in
+      let get_closure_args, _, _, new_env =
+        List.fold_left
+          (fun (old_instr, old_closure_index, old_stack_slot, old_env) variable ->
+            let new_instr =
+              [ ILineComment (sprintf "moving variable: %s" variable);
+                IMov (Reg RAX, RegOffset (old_closure_index, scratch_reg));
+                IMov (RegOffset (old_stack_slot, RBP), Reg RAX) ]
+              @ old_instr
+            in
+            let new_env = (variable, RegOffset (old_stack_slot, RBP)) :: old_env in
+            let new_closure_index = old_closure_index + 1 in
+            let new_stack_slot = old_stack_slot - 1 in
+            (new_instr, new_closure_index, new_stack_slot, new_env) )
+          ([], 3, -1, []) free_variables
+      in
+      let valid_env = new_env @ lambda_env in
+      let cur_heap_alignment = args_length + 4 in
+      let heap_alignment_in_words =
+        if cur_heap_alignment mod 2 == 0 then
+          cur_heap_alignment
+        else
+          cur_heap_alignment + 1
+      in
+      let total_heap_alignment = heap_alignment_in_words * word_size in
+      let garbage_collection = [] in
+      (* reserve total_heap_alignment lambda_tag in *)
+      (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
+      let align_stack =
+        if var_count mod 2 = 1 then
+          var_count + 1
+        else
+          var_count
+      in
+      let stack_size = Int64.of_int ((word_size * align_stack) + 16) in
+      let stack_size_in_words = align_stack + 2 in
+      [ IJmp (Label temp_name_end);
+        ILabel temp_name_start;
+        IPush (Reg RBP);
+        IMov (Reg RBP, Reg RSP);
+        ILineComment "Unpacking closure setup";
+        ISub (Reg RSP, Const (Int64.of_int (num_free_vars * word_size))) ]
+      @ clean_stack_func num_free_vars
+      @ [IMov (Reg scratch_reg, RegOffset (2, RBP)); ISub (Reg scratch_reg, Const 5L)]
+      @ get_closure_args
+      @ [ISub (Reg RSP, Const stack_size); ILineComment "Cleaning stack"]
+      @ clean_stack_func stack_size_in_words
+      @ [ ILineComment "Adding address of the end of the heap to the top of stack";
+          IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Const 16L);
+          (* move end of heap pointer to beginning of stack *)
+          ILineComment "starting function execution" ]
+      @ compile_aexpr body overall_env valid_env (List.length args) false
+      @ [ILineComment "cleaning up stack"; IMov (Reg RSP, Reg RBP); IPop (Reg RBP); IRet]
+      @ [ILabel temp_name_end]
+      @ garbage_collection
+      @ [ ILineComment "checking for out of memory before creating closure";
+          IMov (Reg R11, Const heap_addition);
+          IAdd (Reg R11, Reg heap_reg);
+          IMov (Reg R10, RelLabel heap_end_label);
+          ICmp (Reg R11, Reg R10);
+          IJge (Label err_out_of_memory);
+          ILineComment "filling in closure info";
+          (* The number of args that a lambda takes in will be stored a a SNAKEVAL, 
                not as its actual value. This avoids these values being confused as pointers 
                during garbage collection. *)
-            IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const (Int64.of_int (args_length * 2)));
-            ILea (Reg scratch_reg, RelLabel temp_name_start);
-            IMov (Sized (QWORD_PTR, RegOffset (1, heap_reg)), Reg scratch_reg);
-            IMov (Sized (QWORD_PTR, RegOffset (2, heap_reg)), Const (Int64.of_int (num_free_vars * 2)))
-          ]
-        @ move_args_into_closure_instr
-        @ [ ILineComment "create closure";
-            IMov (Reg RAX, Reg heap_reg);
-            IAdd (Reg RAX, Const closure_tag);
-            IAdd (Reg heap_reg, Const (Int64.of_int total_heap_alignment)) ]
-    | CIf (cond, thn, els, tag) ->
-        let then_branch_label = sprintf "then_%d" tag in
-        let end_label = sprintf "end_%d" tag in
-        let cond_imm = compile_imm cond current_env in
-        [ILineComment "checking if predicate is bool"]
-        @ compile_cexpr (CPrim1 (IsBool, cond, tag)) overall_env current_env num_args is_tail
-        @ [ ILineComment "jumping to error if condition is not a boolean";
-            (* in case we call error, we need to put the operand in RSI *)
-            IMov (Reg RSI, cond_imm);
-            ICmp (Reg RAX, const_true);
-            IJne (Label err_if_not_bool) ]
-        @ [ ILineComment "checking if condition is true";
-            IMov (Reg RAX, cond_imm);
+          IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const (Int64.of_int (args_length * 2)));
+          ILea (Reg scratch_reg, RelLabel temp_name_start);
+          IMov (Sized (QWORD_PTR, RegOffset (1, heap_reg)), Reg scratch_reg);
+          IMov (Sized (QWORD_PTR, RegOffset (2, heap_reg)), Const (Int64.of_int (num_free_vars * 2)))
+        ]
+      @ move_args_into_closure_instr
+      @ [ ILineComment "create closure";
+          IMov (Reg RAX, Reg heap_reg);
+          IAdd (Reg RAX, Const closure_tag);
+          IAdd (Reg heap_reg, Const (Int64.of_int total_heap_alignment)) ]
+  | CIf (cond, thn, els, tag) ->
+      let then_branch_label = sprintf "then_%d" tag in
+      let end_label = sprintf "end_%d" tag in
+      let cond_imm = compile_imm cond current_env in
+      [ILineComment "checking if predicate is bool"]
+      @ compile_cexpr (CPrim1 (IsBool, cond, tag)) overall_env current_env num_args is_tail
+      @ [ ILineComment "jumping to error if condition is not a boolean";
+          (* in case we call error, we need to put the operand in RSI *)
+          IMov (Reg RSI, cond_imm);
+          ICmp (Reg RAX, const_true);
+          IJne (Label err_if_not_bool) ]
+      @ [ ILineComment "checking if condition is true";
+          IMov (Reg RAX, cond_imm);
+          IMov (Reg R11, const_true);
+          ICmp (Reg RAX, Reg R11);
+          IJe (Label then_branch_label) ]
+      (* else branch *)
+      @ compile_aexpr els overall_env current_env num_args is_tail
+      @ [IJmp (Label end_label); ILabel then_branch_label]
+      (* then branch *)
+      @ compile_aexpr thn overall_env current_env num_args is_tail
+      @ [ILabel end_label]
+  | CPrim1 (op, expr, tag) -> (
+      let e_reg = compile_imm expr current_env in
+      match op with
+      | Add1 | Sub1 ->
+          let is_bool_instr =
+            compile_cexpr (CPrim1 (IsBool, expr, tag)) overall_env current_env num_args is_tail
+          in
+          let op_instr =
+            if op = Add1 then
+              IAdd (Reg RAX, Const 2L)
+            else
+              ISub (Reg RAX, Const 2L)
+          in
+          is_bool_instr
+          @ [ ILineComment "jumping to error if input is boolean";
+              (* in case we call error, we need to put the operand in RSI *)
+              IMov (Reg RSI, e_reg);
+              ICmp (Reg RAX, const_true);
+              IJe (Label err_arith_not_num);
+              ILineComment (sprintf "Performing %s" (string_of_op1 op));
+              IMov (Reg RAX, e_reg);
+              op_instr;
+              IJo (Label err_overflow) ]
+      | IsBool ->
+          [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+            IMov (Reg RAX, e_reg);
+            IMov (Reg R11, HexConst bool_tag_mask);
+            IAnd (Reg RAX, Reg R11);
+            (* preserves only last tagged bits *)
+            IMov (Reg R11, Const 1L);
+            IMov (Reg CL, Reg AL);
+            IShl (Reg R11, Reg CL);
+            IShl (Reg R11, Const (Int64.sub 63L bool_tag));
+            IMov (Reg RAX, Reg R11);
+            IMov (Reg R11, const_false);
+            IOr (Reg RAX, Reg R11) ]
+      | IsNum ->
+          [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+            IMov (Reg RAX, e_reg);
+            IShl (Reg RAX, Const 63L);
             IMov (Reg R11, const_true);
-            ICmp (Reg RAX, Reg R11);
-            IJe (Label then_branch_label) ]
-        (* else branch *)
-        @ compile_aexpr els overall_env current_env num_args is_tail
-        @ [IJmp (Label end_label); ILabel then_branch_label]
-        (* then branch *)
-        @ compile_aexpr thn overall_env current_env num_args is_tail
-        @ [ILabel end_label]
-    | CPrim1 (op, expr, tag) -> (
-        let e_reg = compile_imm expr current_env in
-        match op with
-        | Add1 | Sub1 ->
-            let is_bool_instr =
-              compile_cexpr (CPrim1 (IsBool, expr, tag)) overall_env current_env num_args is_tail
-            in
-            let op_instr =
-              if op = Add1 then
-                IAdd (Reg RAX, Const 2L)
-              else
-                ISub (Reg RAX, Const 2L)
-            in
-            is_bool_instr
-            @ [ ILineComment "jumping to error if input is boolean";
-                (* in case we call error, we need to put the operand in RSI *)
-                IMov (Reg RSI, e_reg);
-                ICmp (Reg RAX, const_true);
-                IJe (Label err_arith_not_num);
-                ILineComment (sprintf "Performing %s" (string_of_op1 op));
-                IMov (Reg RAX, e_reg);
-                op_instr;
-                IJo (Label err_overflow) ]
-        | IsBool ->
-            [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+            IXor (Reg RAX, Reg R11) ]
+      | IsTuple ->
+          [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+            IMov (Reg RAX, e_reg);
+            IMov (Reg R11, HexConst tuple_tag_mask);
+            IAnd (Reg RAX, Reg R11);
+            (* preserves only last tagged bits *)
+            IMov (Reg R11, Const tuple_tag);
+            IMov (Reg CL, Reg AL);
+            IShl (Reg R11, Reg CL);
+            IShl (Reg R11, Const (Int64.sub 63L tuple_tag));
+            IMov (Reg RAX, Reg R11);
+            IMov (Reg R11, const_false);
+            IOr (Reg RAX, Reg R11) ]
+      | Print ->
+          [ILineComment "prepeparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
+      | Not ->
+          let is_num_instr =
+            compile_cexpr (CPrim1 (IsNum, expr, tag)) overall_env current_env num_args is_tail
+          in
+          is_num_instr
+          @ [ ILineComment "jumping if input is number";
+              (* in case we call error, we need to put the operand in RSI *)
+              IMov (Reg RSI, e_reg);
+              ICmp (Reg RAX, const_true);
+              IJe (Label err_logic_not_bool);
+              ILineComment (sprintf "Performing %s" (string_of_op1 op));
               IMov (Reg RAX, e_reg);
-              IMov (Reg R11, HexConst bool_tag_mask);
-              IAnd (Reg RAX, Reg R11);
-              (* preserves only last tagged bits *)
-              IMov (Reg R11, Const 1L);
-              IMov (Reg CL, Reg AL);
-              IShl (Reg R11, Reg CL);
-              IShl (Reg R11, Const (Int64.sub 63L bool_tag));
-              IMov (Reg RAX, Reg R11);
-              IMov (Reg R11, const_false);
-              IOr (Reg RAX, Reg R11) ]
-        | IsNum ->
-            [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
-              IMov (Reg RAX, e_reg);
-              IShl (Reg RAX, Const 63L);
-              IMov (Reg R11, const_true);
+              IMov (Reg R11, bool_mask);
               IXor (Reg RAX, Reg R11) ]
-        | IsTuple ->
-            [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
-              IMov (Reg RAX, e_reg);
-              IMov (Reg R11, HexConst tuple_tag_mask);
-              IAnd (Reg RAX, Reg R11);
-              (* preserves only last tagged bits *)
-              IMov (Reg R11, Const tuple_tag);
-              IMov (Reg CL, Reg AL);
-              IShl (Reg R11, Reg CL);
-              IShl (Reg R11, Const (Int64.sub 63L tuple_tag));
-              IMov (Reg RAX, Reg R11);
-              IMov (Reg R11, const_false);
-              IOr (Reg RAX, Reg R11) ]
-        | Print ->
-            [ILineComment "prepeparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
-        | Not ->
-            let is_num_instr =
-              compile_cexpr (CPrim1 (IsNum, expr, tag)) overall_env current_env num_args is_tail
-            in
-            is_num_instr
-            @ [ ILineComment "jumping if input is number";
-                (* in case we call error, we need to put the operand in RSI *)
-                IMov (Reg RSI, e_reg);
-                ICmp (Reg RAX, const_true);
-                IJe (Label err_logic_not_bool);
-                ILineComment (sprintf "Performing %s" (string_of_op1 op));
-                IMov (Reg RAX, e_reg);
-                IMov (Reg R11, bool_mask);
-                IXor (Reg RAX, Reg R11) ]
-        | PrintStack ->
-            [ ILineComment "printing stack";
-              IMov (Reg RDI, Const 1L);
-              IMov (Reg RSI, Reg RSP);
-              IMov (Reg scratch_reg, Reg RBP);
-              IAdd (Reg scratch_reg, Const 16L);
-              IMov (Reg RDX, Reg scratch_reg);
-              IMov (Reg RCX, Const 0L);
-              IMov (Reg scratch_reg, RelLabel heap_end_label);
-              ICall (Label "print_stack") ] )
-    | CPrim2 (op, expr1, expr2, tag) -> (
-        let type_error_msg =
-          match op with
-          | Plus | Minus | Times -> err_arith_not_num
-          | Less | LessEq | Greater | GreaterEq -> err_cmp_not_num
-          | And | Or -> err_logic_not_bool
-          | CheckSize -> err_unpack_tuple
-          | Eq -> "Internal error: equality checking should not throw type error"
-        in
-        let e_reg_1 = compile_imm expr1 current_env in
-        let e_reg_2 = compile_imm expr2 current_env in
+      | PrintStack ->
+          [ ILineComment "printing stack";
+            IMov (Reg RDI, Const 1L);
+            IMov (Reg RSI, Reg RSP);
+            IMov (Reg scratch_reg, Reg RBP);
+            IAdd (Reg scratch_reg, Const 16L);
+            IMov (Reg RDX, Reg scratch_reg);
+            IMov (Reg RCX, Const 0L);
+            IMov (Reg scratch_reg, RelLabel heap_end_label);
+            ICall (Label "print_stack") ] )
+  | CPrim2 (op, expr1, expr2, tag) -> (
+      let type_error_msg =
         match op with
-        | Plus | Minus | Times | Less | LessEq | Greater | GreaterEq ->
-            let e1_num_instr_check =
-              compile_cexpr (CPrim1 (IsNum, expr1, tag)) overall_env current_env num_args is_tail
-              @ [ ILineComment "jumping if input is not number";
-                  IMov (Reg RSI, e_reg_1);
-                  ICmp (Reg RAX, const_true);
-                  IJne (Label type_error_msg) ]
-            in
-            let e2_num_instr_check =
-              compile_cexpr (CPrim1 (IsNum, expr2, tag)) overall_env current_env num_args is_tail
-              @ [ ILineComment "jumping if input is not number";
-                  IMov (Reg RSI, e_reg_2);
-                  ICmp (Reg RAX, const_true);
-                  IJne (Label type_error_msg) ]
-            in
-            let mov_expr1_to_rax =
-              [ ILineComment "moving e_reg_1 into add";
-                IMov (Reg RAX, e_reg_1);
-                ILineComment (string_of_op2 op) ]
-            in
-            let op_instr =
-              match op with
-              | Plus ->
-                  [ ILineComment "adding e_reg_2 into add";
-                    IAdd (Reg RAX, e_reg_2);
-                    IJo (Label err_overflow) ]
-              | Minus -> [ISub (Reg RAX, e_reg_2); IJo (Label err_overflow)]
-              | Times -> [IMul (Reg RAX, e_reg_2); IJo (Label err_overflow); ISar (Reg RAX, Const 1L)]
-              | Greater | GreaterEq | Less | LessEq ->
-                  let true_branch_string = sprintf "true_branch_%d" tag in
-                  let end_branch_string = sprintf "end_cmp_%d" tag in
-                  let jmp_type =
-                    match op with
-                    | Greater -> IJg (Label true_branch_string)
-                    | GreaterEq -> IJge (Label true_branch_string)
-                    | Less -> IJl (Label true_branch_string)
-                    | LessEq -> IJle (Label true_branch_string)
-                    | _ -> raise (InternalCompilerError "Impossible jump type")
-                  in
-                  [ IMov (Reg R11, e_reg_2);
-                    ICmp (Reg RAX, Reg R11);
-                    jmp_type;
-                    IMov (Reg RAX, const_false);
-                    IJmp (Label end_branch_string);
-                    ILabel true_branch_string;
-                    IMov (Reg RAX, const_true);
-                    ILabel end_branch_string ]
-              | _ -> raise (InternalCompilerError "Impossible op type")
-            in
-            [IMov (Reg RSI, e_reg_2)] (* if we call error, need to put the operand 1 in RSI *)
-            @ e1_num_instr_check
-            @ [IMov (Reg RSI, e_reg_1)] (* if we call error, we need to put the operand 2 in RSI *)
-            @ e2_num_instr_check @ mov_expr1_to_rax @ op_instr
-        | And | Or ->
-            raise (InternalCompilerError "\n               , all And's and Or's should be rewritten")
-        | Eq ->
-            let equal_tag = sprintf "equal_%d" tag in
-            let end_tag = sprintf "end_%d" tag in
-            [ ILineComment "evaluating equal";
+        | Plus | Minus | Times -> err_arith_not_num
+        | Less | LessEq | Greater | GreaterEq -> err_cmp_not_num
+        | And | Or -> err_logic_not_bool
+        | CheckSize -> err_unpack_tuple
+        | Eq -> "Internal error: equality checking should not throw type error"
+      in
+      let e_reg_1 = compile_imm expr1 current_env in
+      let e_reg_2 = compile_imm expr2 current_env in
+      match op with
+      | Plus | Minus | Times | Less | LessEq | Greater | GreaterEq ->
+          let e1_num_instr_check =
+            compile_cexpr (CPrim1 (IsNum, expr1, tag)) overall_env current_env num_args is_tail
+            @ [ ILineComment "jumping if input is not number";
+                IMov (Reg RSI, e_reg_1);
+                ICmp (Reg RAX, const_true);
+                IJne (Label type_error_msg) ]
+          in
+          let e2_num_instr_check =
+            compile_cexpr (CPrim1 (IsNum, expr2, tag)) overall_env current_env num_args is_tail
+            @ [ ILineComment "jumping if input is not number";
+                IMov (Reg RSI, e_reg_2);
+                ICmp (Reg RAX, const_true);
+                IJne (Label type_error_msg) ]
+          in
+          let mov_expr1_to_rax =
+            [ ILineComment "moving e_reg_1 into add";
               IMov (Reg RAX, e_reg_1);
-              IMov (Reg R11, e_reg_2);
-              ICmp (Reg RAX, Reg R11);
-              IJe (Label equal_tag);
-              IMov (Reg RAX, const_false);
-              IJmp (Label end_tag);
-              ILabel equal_tag;
-              IMov (Reg RAX, const_true);
-              ILabel end_tag ]
-        | CheckSize ->
-            [ ILineComment "checking that tuple (arg1) matches expected size (arg2)";
-              IMov (Reg RAX, e_reg_1);
-              ISub (Reg RAX, Const tuple_tag);
-              IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
-              (* getting size *)
-              IMov (Reg R11, e_reg_2);
-              (* number is not a snakeval *)
-              ICmp (Reg RAX, Reg R11);
-              IMov (Reg RSI, e_reg_2);
-              IJne (Label err_unpack_tuple) ] )
-    | CApp (lambda_name, args, Snake, _tag) ->
-        let func_name =
-          match lambda_name with
-          | ImmId (id, _) -> id
-          | _ -> raise (InternalCompilerError "Lambda name must be an ImmId")
-        in
-        let compiled_lambda = compile_imm lambda_name current_env in
-        let arg_length = Const (Int64.of_int (List.length args * 2)) in
-        let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
-        let buffer_arg =
-          if List.length compiled_args mod 2 = 0 then
-            [IMov (Reg scratch_reg, Const 0L); IPush (Reg scratch_reg)]
-          else
-            []
-        in
-        let buffer_value =
-          if buffer_arg = [] then
-            0
-          else
-            1
-        in
-        let fixed_args, new_arg_position =
-          List.fold_right
-            (fun arg (compiled_list, arg_position) ->
-              match arg with
-              | RegOffset (n, RSP) ->
-                  (RegOffset (n + arg_position, RSP) :: compiled_list, arg_position + 1)
-              | _ -> (arg :: compiled_list, arg_position + 1) )
-            compiled_args ([], buffer_value)
-        in
-        let actual_moving_args =
-          List.fold_left
-            (fun input_list arg ->
-              [ ILineComment "moving a fixed argument";
-                IMov (Reg scratch_reg, arg);
-                IPush (Reg scratch_reg) ]
-              @ input_list )
-            [] fixed_args
-        in
-        let stack_remove = List.length compiled_args + buffer_value + 1 in
-        let compiled_lambda_move =
-          match compiled_lambda with
-          | RegOffset (n, RSP) -> RegOffset (n + new_arg_position, RSP)
-          | _ -> compiled_lambda
-        in
-        [ (* check if closure, error if not *)
-          ILineComment (sprintf "checking that %s is actually a function" func_name);
-          (* moving into RSI in case we call error *)
-          IMov (Reg RSI, compiled_lambda);
-          IMov (Reg RAX, compiled_lambda);
-          IMov (Reg scratch_reg, Reg RAX);
-          IAnd (Reg scratch_reg, HexConst closure_tag_mask);
-          ICmp (Reg scratch_reg, HexConst closure_tag);
-          IJne (Label err_call_not_closure);
-          (* untag closure *)
-          ISub (Reg RAX, HexConst closure_tag);
-          (* Will be comparing the arity to the SNAKEVAL, not the actual value as that is how
+              ILineComment (string_of_op2 op) ]
+          in
+          let op_instr =
+            match op with
+            | Plus ->
+                [ ILineComment "adding e_reg_2 into add";
+                  IAdd (Reg RAX, e_reg_2);
+                  IJo (Label err_overflow) ]
+            | Minus -> [ISub (Reg RAX, e_reg_2); IJo (Label err_overflow)]
+            | Times -> [IMul (Reg RAX, e_reg_2); IJo (Label err_overflow); ISar (Reg RAX, Const 1L)]
+            | Greater | GreaterEq | Less | LessEq ->
+                let true_branch_string = sprintf "true_branch_%d" tag in
+                let end_branch_string = sprintf "end_cmp_%d" tag in
+                let jmp_type =
+                  match op with
+                  | Greater -> IJg (Label true_branch_string)
+                  | GreaterEq -> IJge (Label true_branch_string)
+                  | Less -> IJl (Label true_branch_string)
+                  | LessEq -> IJle (Label true_branch_string)
+                  | _ -> raise (InternalCompilerError "Impossible jump type")
+                in
+                [ IMov (Reg R11, e_reg_2);
+                  ICmp (Reg RAX, Reg R11);
+                  jmp_type;
+                  IMov (Reg RAX, const_false);
+                  IJmp (Label end_branch_string);
+                  ILabel true_branch_string;
+                  IMov (Reg RAX, const_true);
+                  ILabel end_branch_string ]
+            | _ -> raise (InternalCompilerError "Impossible op type")
+          in
+          [IMov (Reg RSI, e_reg_2)] (* if we call error, need to put the operand 1 in RSI *)
+          @ e1_num_instr_check
+          @ [IMov (Reg RSI, e_reg_1)] (* if we call error, we need to put the operand 2 in RSI *)
+          @ e2_num_instr_check @ mov_expr1_to_rax @ op_instr
+      | And | Or ->
+          raise (InternalCompilerError "\n               , all And's and Or's should be rewritten")
+      | Eq ->
+          let equal_tag = sprintf "equal_%d" tag in
+          let end_tag = sprintf "end_%d" tag in
+          [ ILineComment "evaluating equal";
+            IMov (Reg RAX, e_reg_1);
+            IMov (Reg R11, e_reg_2);
+            ICmp (Reg RAX, Reg R11);
+            IJe (Label equal_tag);
+            IMov (Reg RAX, const_false);
+            IJmp (Label end_tag);
+            ILabel equal_tag;
+            IMov (Reg RAX, const_true);
+            ILabel end_tag ]
+      | CheckSize ->
+          [ ILineComment "checking that tuple (arg1) matches expected size (arg2)";
+            IMov (Reg RAX, e_reg_1);
+            ISub (Reg RAX, Const tuple_tag);
+            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
+            (* getting size *)
+            IMov (Reg R11, e_reg_2);
+            (* number is not a snakeval *)
+            ICmp (Reg RAX, Reg R11);
+            IMov (Reg RSI, e_reg_2);
+            IJne (Label err_unpack_tuple) ] )
+  | CApp (lambda_name, args, Snake, _tag) ->
+      let func_name =
+        match lambda_name with
+        | ImmId (id, _) -> id
+        | _ -> raise (InternalCompilerError "Lambda name must be an ImmId")
+      in
+      let compiled_lambda = compile_imm lambda_name current_env in
+      let arg_length = Const (Int64.of_int (List.length args * 2)) in
+      let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
+      let buffer_arg =
+        if List.length compiled_args mod 2 = 0 then
+          [IMov (Reg scratch_reg, Const 0L); IPush (Reg scratch_reg)]
+        else
+          []
+      in
+      let buffer_value =
+        if buffer_arg = [] then
+          0
+        else
+          1
+      in
+      let fixed_args, new_arg_position =
+        List.fold_right
+          (fun arg (compiled_list, arg_position) ->
+            match arg with
+            | RegOffset (n, RSP) ->
+                (RegOffset (n + arg_position, RSP) :: compiled_list, arg_position + 1)
+            | _ -> (arg :: compiled_list, arg_position + 1) )
+          compiled_args ([], buffer_value)
+      in
+      let actual_moving_args =
+        List.fold_left
+          (fun input_list arg ->
+            [ ILineComment "moving a fixed argument";
+              IMov (Reg scratch_reg, arg);
+              IPush (Reg scratch_reg) ]
+            @ input_list )
+          [] fixed_args
+      in
+      let stack_remove = List.length compiled_args + buffer_value + 1 in
+      let compiled_lambda_move =
+        match compiled_lambda with
+        | RegOffset (n, RSP) -> RegOffset (n + new_arg_position, RSP)
+        | _ -> compiled_lambda
+      in
+      [ (* check if closure, error if not *)
+        ILineComment (sprintf "checking that %s is actually a function" func_name);
+        (* moving into RSI in case we call error *)
+        IMov (Reg RSI, compiled_lambda);
+        IMov (Reg RAX, compiled_lambda);
+        IMov (Reg scratch_reg, Reg RAX);
+        IAnd (Reg scratch_reg, HexConst closure_tag_mask);
+        ICmp (Reg scratch_reg, HexConst closure_tag);
+        IJne (Label err_call_not_closure);
+        (* untag closure *)
+        ISub (Reg RAX, HexConst closure_tag);
+        (* Will be comparing the arity to the SNAKEVAL, not the actual value as that is how
                it is stored in the closure *)
-          ILineComment (sprintf "checking arity for %s" func_name);
-          ICmp (Sized (QWORD_PTR, RegOffset (0, RAX)), arg_length);
-          IMov (Reg RSI, arg_length);
-          IJne (Label err_call_arity);
-          ILineComment "moving heap_end_addr to rdi";
-          IMov (Reg RDI, RelLabel heap_end_label);
-          ILineComment "making function call" ]
-        @ buffer_arg @ actual_moving_args
-        @ [ ILineComment "moving the compiled_lambda";
-            IMov (Reg scratch_reg, compiled_lambda_move);
-            IPush (Reg scratch_reg);
-            ICall (RegOffset (1, RAX)) ]
-        @ [(* cleaning up stack *) IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
-    | CApp (lambda_name, args, Native, _tag) -> (
-      (* TODO: call native_call instead? *)
-      match lambda_name with
-      | ImmId (name, _) -> (
-          let fun_name = List.hd (String.split_on_char '_' name) in
-          match fun_name with
-          | "input" -> [ICall (Label "?input")]
-          | "equal" ->
-              let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
-              (* TODO: mov args into RDX, RSI *)
-              native_call (Label "?equal") compiled_args
-          | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
-          )
-      | _ -> raise (InternalCompilerError "Native function name must be an ImmId") )
-    | CApp (_, _, _, _) ->
-        raise
-          (InternalCompilerError
-             (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
-    | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
-    | CTuple (tuple_values, t_tag) ->
-        let og_tuple_size = List.length tuple_values in
-        let mov_r15_val = og_tuple_size + 1 in
-        let padding =
-          if og_tuple_size mod 2 = 0 then
-            1
-          else
-            0
-        in
-        let total_moving = (mov_r15_val + padding) * word_size in
-        let tuple_size = Int64.of_int (2 * og_tuple_size) in
-        let size_header = [IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const tuple_size)] in
-        let create_tuple_instr, _ =
-          List.fold_left
-            (fun (current_instr, index) tuple_val ->
-              let compiled_tuple_val = compile_imm tuple_val current_env in
-              let new_mov_instr =
-                [ IMov (Reg R11, Sized (QWORD_PTR, compiled_tuple_val));
-                  IMov (Sized (QWORD_PTR, RegOffset (index, heap_reg)), Reg R11) ]
-              in
-              (current_instr @ new_mov_instr, index + 1) )
-            ([], 1) tuple_values
-        in
-        let garbage_collection = reserve total_moving t_tag in
-        let checking_out_of_mem =
-          [ ILineComment "making tuple!!";
-            ILineComment "checking for out of memory";
-            IMov (Reg R11, Const (Int64.of_int total_moving));
-            IAdd (Reg R11, Reg heap_reg);
-            IMov (Reg R10, RelLabel heap_end_label);
-            ICmp (Reg R11, Reg R10);
-            IMov (Reg RSI, Const (Int64.of_int (mov_r15_val * 2)));
-            IJge (Label err_out_of_memory) ]
-        in
-        let postlude =
-          [ IMov (Reg RAX, Reg heap_reg);
-            IAdd (Reg RAX, Const tuple_tag);
-            IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
-        in
-        garbage_collection @ checking_out_of_mem @ size_header @ create_tuple_instr @ postlude
-    | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
-        let i_too_small_label, i_too_big_label, expected_tuple_label =
-          match e with
-          | CGetItem _ -> (err_get_low_index, err_get_high_index, err_get_not_tuple)
-          | CSetItem _ -> (err_set_low_index, err_set_high_index, err_set_not_tuple)
-          | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
-        in
-        let compile_tuple = compile_imm tuple current_env in
-        let compile_index = compile_imm index current_env in
-        let tuple_validation_instr =
-          [IMov (Reg RSI, compile_tuple); ILineComment "checking if tuple"]
-          @ compile_cexpr (CPrim1 (IsTuple, tuple, tag)) overall_env current_env num_args is_tail
-          @ [ IMov (Reg R11, const_false);
-              ICmp (Reg RAX, Reg R11);
-              IJe (Label expected_tuple_label);
-              ILineComment "checking if tuple is nil";
+        ILineComment (sprintf "checking arity for %s" func_name);
+        ICmp (Sized (QWORD_PTR, RegOffset (0, RAX)), arg_length);
+        IMov (Reg RSI, arg_length);
+        IJne (Label err_call_arity);
+        ILineComment "moving heap_end_addr to rdi";
+        IMov (Reg RDI, RelLabel heap_end_label);
+        ILineComment "making function call" ]
+      @ buffer_arg @ actual_moving_args
+      @ [ ILineComment "moving the compiled_lambda";
+          IMov (Reg scratch_reg, compiled_lambda_move);
+          IPush (Reg scratch_reg);
+          ICall (RegOffset (1, RAX)) ]
+      @ [(* cleaning up stack *) IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
+  | CApp (lambda_name, args, Native, _tag) -> (
+    (* TODO: call native_call instead? *)
+    match lambda_name with
+    | ImmId (name, _) -> (
+        let fun_name = List.hd (String.split_on_char '_' name) in
+        match fun_name with
+        | "input" -> [ICall (Label "?input")]
+        | "equal" ->
+            let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
+            (* TODO: mov args into RDX, RSI *)
+            native_call (Label "?equal") compiled_args
+        | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
+        )
+    | _ -> raise (InternalCompilerError "Native function name must be an ImmId") )
+  | CApp (_, _, _, _) ->
+      raise
+        (InternalCompilerError
+           (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
+  | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
+  | CTuple (tuple_values, t_tag) ->
+      let og_tuple_size = List.length tuple_values in
+      let mov_r15_val = og_tuple_size + 1 in
+      let padding =
+        if og_tuple_size mod 2 = 0 then
+          1
+        else
+          0
+      in
+      let total_moving = (mov_r15_val + padding) * word_size in
+      let tuple_size = Int64.of_int (2 * og_tuple_size) in
+      let size_header = [IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const tuple_size)] in
+      let create_tuple_instr, _ =
+        List.fold_left
+          (fun (current_instr, index) tuple_val ->
+            let compiled_tuple_val = compile_imm tuple_val current_env in
+            let new_mov_instr =
+              [ IMov (Reg R11, Sized (QWORD_PTR, compiled_tuple_val));
+                IMov (Sized (QWORD_PTR, RegOffset (index, heap_reg)), Reg R11) ]
+            in
+            (current_instr @ new_mov_instr, index + 1) )
+          ([], 1) tuple_values
+      in
+      let garbage_collection = [] in
+      (* reserve total_moving t_tag in *)
+      let checking_out_of_mem =
+        [ ILineComment "making tuple!!";
+          ILineComment "checking for out of memory";
+          IMov (Reg R11, Const (Int64.of_int total_moving));
+          IAdd (Reg R11, Reg heap_reg);
+          IMov (Reg R10, RelLabel heap_end_label);
+          ICmp (Reg R11, Reg R10);
+          IMov (Reg RSI, Const (Int64.of_int (mov_r15_val * 2)));
+          IJge (Label err_out_of_memory) ]
+      in
+      let postlude =
+        [ IMov (Reg RAX, Reg heap_reg);
+          IAdd (Reg RAX, Const tuple_tag);
+          IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
+      in
+      garbage_collection @ checking_out_of_mem @ size_header @ create_tuple_instr @ postlude
+  | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
+      let i_too_small_label, i_too_big_label, expected_tuple_label =
+        match e with
+        | CGetItem _ -> (err_get_low_index, err_get_high_index, err_get_not_tuple)
+        | CSetItem _ -> (err_set_low_index, err_set_high_index, err_set_not_tuple)
+        | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
+      in
+      let compile_tuple = compile_imm tuple current_env in
+      let compile_index = compile_imm index current_env in
+      let tuple_validation_instr =
+        [IMov (Reg RSI, compile_tuple); ILineComment "checking if tuple"]
+        @ compile_cexpr (CPrim1 (IsTuple, tuple, tag)) overall_env current_env num_args is_tail
+        @ [ IMov (Reg R11, const_false);
+            ICmp (Reg RAX, Reg R11);
+            IJe (Label expected_tuple_label);
+            ILineComment "checking if tuple is nil";
+            IMov (Reg RAX, compile_tuple);
+            ISub (Reg RAX, Const tuple_tag);
+            IMov (Reg R11, HexConst nil_address);
+            ICmp (Reg RAX, Reg R11);
+            IJe (Label err_nil_deref);
+            IMov (Reg RSI, compile_index);
+            ILineComment "checking if index is number";
+            IMov (Reg RSI, compile_index) ]
+        @ compile_cexpr (CPrim1 (IsNum, index, tag)) overall_env current_env num_args is_tail
+        @ [ IMov (Reg R11, const_false);
+            ICmp (Reg RAX, Reg R11);
+            IJe (Label err_index_not_num);
+            ILineComment "checking if index is too small" ]
+        @ compile_cexpr
+            (CPrim2 (Less, index, ImmNum (0L, tag), tag))
+            overall_env current_env num_args is_tail
+          (* TODO: CHANGE Error handling so that SetItem and GetItem call different error *)
+        @ [ IMov (Reg R11, const_true);
+            IMov (Reg RSI, compile_index);
+            ICmp (Reg RAX, Reg R11);
+            IJe (Label i_too_small_label);
+            ILineComment "checking if index too big";
+            ILineComment "getting list size";
+            IMov (Reg RAX, compile_tuple);
+            ISub (Reg RAX, Const tuple_tag);
+            (* SIZE is now SNAKE_VAL (so twice the actual size) *)
+            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
+            IShr (Reg RAX, Const 1L);
+            IMov (Reg R11, compile_index);
+            IShr (Reg R11, Const 1L);
+            ICmp (Reg RAX, Reg R11);
+            IJle (Label i_too_big_label) ]
+      in
+      let tuple_access_instr =
+        match e with
+        | CGetItem _ ->
+            [ ILineComment "accessing tuple at index";
               IMov (Reg RAX, compile_tuple);
               ISub (Reg RAX, Const tuple_tag);
-              IMov (Reg R11, HexConst nil_address);
-              ICmp (Reg RAX, Reg R11);
-              IJe (Label err_nil_deref);
-              IMov (Reg RSI, compile_index);
-              ILineComment "checking if index is number";
-              IMov (Reg RSI, compile_index) ]
-          @ compile_cexpr (CPrim1 (IsNum, index, tag)) overall_env current_env num_args is_tail
-          @ [ IMov (Reg R11, const_false);
-              ICmp (Reg RAX, Reg R11);
-              IJe (Label err_index_not_num);
-              ILineComment "checking if index is too small" ]
-          @ compile_cexpr
-              (CPrim2 (Less, index, ImmNum (0L, tag), tag))
-              overall_env current_env num_args is_tail
-            (* TODO: CHANGE Error handling so that SetItem and GetItem call different error *)
-          @ [ IMov (Reg R11, const_true);
-              IMov (Reg RSI, compile_index);
-              ICmp (Reg RAX, Reg R11);
-              IJe (Label i_too_small_label);
-              ILineComment "checking if index too big";
-              ILineComment "getting list size";
-              IMov (Reg RAX, compile_tuple);
-              ISub (Reg RAX, Const tuple_tag);
-              (* SIZE is now SNAKE_VAL (so twice the actual size) *)
-              IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
-              IShr (Reg RAX, Const 1L);
               IMov (Reg R11, compile_index);
               IShr (Reg R11, Const 1L);
-              ICmp (Reg RAX, Reg R11);
-              IJle (Label i_too_big_label) ]
-        in
-        let tuple_access_instr =
-          match e with
-          | CGetItem _ ->
-              [ ILineComment "accessing tuple at index";
-                IMov (Reg RAX, compile_tuple);
-                ISub (Reg RAX, Const tuple_tag);
-                IMov (Reg R11, compile_index);
-                IShr (Reg R11, Const 1L);
-                IMov (Reg RAX, Sized (QWORD_PTR, RegOffsetReg (RAX, R11, word_size, word_size))) ]
-          | CSetItem (_, _, new_val, _) ->
-              let compile_new_val = compile_imm new_val current_env in
-              [ ILineComment "mutating tuple at index";
-                IMov (Reg RAX, compile_tuple);
-                IMov (Reg RDX, compile_new_val);
-                ISub (Reg RAX, Const tuple_tag);
-                IMov (Reg R11, compile_index);
-                IShr (Reg R11, Const 1L);
-                IMov (RegOffsetReg (RAX, R11, word_size, word_size), Reg RDX);
-                IAdd (Reg RAX, Const tuple_tag);
-                IMov (Reg RAX, Reg RDX) ]
-          | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
-        in
-        tuple_validation_instr @ tuple_access_instr
-  
-  (* Compiles an immediate expression into an arg. 
+              IMov (Reg RAX, Sized (QWORD_PTR, RegOffsetReg (RAX, R11, word_size, word_size))) ]
+        | CSetItem (_, _, new_val, _) ->
+            let compile_new_val = compile_imm new_val current_env in
+            [ ILineComment "mutating tuple at index";
+              IMov (Reg RAX, compile_tuple);
+              IMov (Reg RDX, compile_new_val);
+              ISub (Reg RAX, Const tuple_tag);
+              IMov (Reg R11, compile_index);
+              IShr (Reg R11, Const 1L);
+              IMov (RegOffsetReg (RAX, R11, word_size, word_size), Reg RDX);
+              IAdd (Reg RAX, Const tuple_tag);
+              IMov (Reg RAX, Reg RDX) ]
+        | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
+      in
+      tuple_validation_instr @ tuple_access_instr
+
+(* Compiles an immediate expression into an arg. 
   Throws an InternalCompilerError if the id is not found in the given environment. *)
-  and compile_imm e env =
-    match e with
-    | ImmNum (n, _) -> Const (Int64.shift_left n 1)
-    | ImmBool (true, _) -> const_true
-    | ImmBool (false, _) -> const_false
-    | ImmId (x, _) -> find env x
-    | ImmNil _ -> HexConst (Int64.add nil_address tuple_tag)
-  
+and compile_imm e env =
+  match e with
+  | ImmNum (n, _) -> Const (Int64.shift_left n 1)
+  | ImmBool (true, _) -> const_true
+  | ImmBool (false, _) -> const_false
+  | ImmId (x, _) -> find env x
+  | ImmNil _ -> HexConst (Int64.add nil_address tuple_tag)
+
 and args_help args regs =
   match (args, regs) with
   | arg :: args, reg :: regs -> IMov (Sized (QWORD_PTR, Reg reg), arg) :: args_help args regs
   | args, [] -> List.rev_map (fun arg -> IPush arg) args
   | [], _ -> []
-
 
 and clean_stack_func stack_size =
   let clean_stack =
@@ -1784,8 +1897,6 @@ and clean_stack_func stack_size =
         IMov (Sized (QWORD_PTR, RegOffset (stack_location, RSP)), Const 51996L) )
   in
   ILineComment "cleaning up stack!!!" :: clean_stack
-
-
 
 and native_call label (args : arg list) =
   (* We know that on entry to every function, RSP is 16-byte aligned.
@@ -1846,32 +1957,31 @@ and call (closure : arg) args =
    your existing compilation can turn these DFuns into ELambdas, which can then be called
    as in the rest of Fer-De-Lance, but the Native EApps will do the work of actually
    native_calling the runtime-provided functions. *)
-   let add_native_lambdas (p : sourcespan program) =
-    let wrap_native (name : string) (arity : tag) =
-      let argnames = List.init arity (fun i -> sprintf "%s_arg_%d" name i) in
-      [ DFun
-          ( name,
-            List.map (fun name -> BName (name, false, dummy_span)) argnames,
-            EApp
-              ( EId (name, dummy_span),
-                List.map (fun name -> EId (name, dummy_span)) argnames,
-                Native,
-                dummy_span ),
-            dummy_span ) ]
-    in
-    match p with
-    | Program (declss, body, tag) ->
-        Program
-          ( List.fold_left
-              (fun declss (name, (_, arity)) ->
-                match arity with
-                | None -> raise (InternalCompilerError "Native functions must have arity")
-                | Some a -> wrap_native name a :: declss )
-              declss native_fun_bindings,
-            body,
-            tag )
-  ;;
-
+let add_native_lambdas (p : sourcespan program) =
+  let wrap_native (name : string) (arity : tag) =
+    let argnames = List.init arity (fun i -> sprintf "%s_arg_%d" name i) in
+    [ DFun
+        ( name,
+          List.map (fun name -> BName (name, false, dummy_span)) argnames,
+          EApp
+            ( EId (name, dummy_span),
+              List.map (fun name -> EId (name, dummy_span)) argnames,
+              Native,
+              dummy_span ),
+          dummy_span ) ]
+  in
+  match p with
+  | Program (declss, body, tag) ->
+      Program
+        ( List.fold_left
+            (fun declss (name, (_, arity)) ->
+              match arity with
+              | None -> raise (InternalCompilerError "Native functions must have arity")
+              | Some a -> wrap_native name a :: declss )
+            declss native_fun_bindings,
+          body,
+          tag )
+;;
 
 (* Compiles an ANFed SNAKE program (with its environment) into an assembly string. *)
 let compile_prog (anfed, (env : arg name_envt tag_envt)) =
