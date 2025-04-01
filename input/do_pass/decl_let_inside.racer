@@ -1,0 +1,6 @@
+def foo(x, y):
+    let w = 2 in  
+    let x = 3 in 
+    x + w + y
+
+foo(10, 5)

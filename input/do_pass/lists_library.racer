@@ -1,0 +1,53 @@
+def link(first, rest):
+  (first, rest)
+
+def length(l):
+  if (l == nil): 0
+  else:
+    1 + length(l[1])
+
+def sum(l):
+  if (l == nil): 0
+  else: 
+    if (length(l) == 1): l[0]
+    else: l[0] + sum(l[1])
+
+def append(l1, l2):
+  if (l1 == nil): l2
+  else:
+    if length(l1) == 1:
+      link(l1[0], l2)
+    else: link(l1[0], append(l1[1], l2))
+
+def reverse(l):
+  if (l == nil): nil
+  else:
+    if l[1] == nil: l
+    else:
+      let rest = link(l[0], nil) in
+      append(reverse(l[1]), rest)
+
+
+# creating cons list, reversing, and appending
+def test_cons():
+  let l50 = link(50, nil) in
+  print(length(nil));
+  print(length(link(50, nil)));
+  print(sum(nil));
+  print(sum(l50));
+  print(append(nil, nil));
+  print(append(l50, nil));
+  print(append(nil, l50));
+  print(append(l50, l50));
+  let l123 = link(1, link(2, link(3, nil))) in
+    print(l123);
+    let rev123 = reverse(l123) in
+      print(rev123);
+      let sum123 = sum(l123) in
+        print(sum123);
+        let l4567 = link(4, link(5, link(6, link(7, nil)))) in
+          let l1234567 = append(l123, l4567) in
+            print(l1234567);
+            print(length(l1234567))
+
+test_cons()

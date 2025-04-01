@@ -1,0 +1,8 @@
+def foo(x): 
+    let y = 2 in 
+    if equal(x, y): 
+        57
+    else: 
+        3 + x + y 
+
+foo(2)

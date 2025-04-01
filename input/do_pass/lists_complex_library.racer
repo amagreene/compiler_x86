@@ -1,0 +1,52 @@
+def link(first, rest):
+  (first, rest)
+
+def length(l):
+  if (l == nil): 0
+  else:
+    1 + length(l[1])
+
+def map(func, cons_lst):
+  if length(cons_lst) == 0:
+    cons_lst
+  else:
+    link(func(cons_lst[0]), map(func, cons_lst[1]))
+
+def filter(func, cons_lst):
+  if length(cons_lst) == 0:
+    cons_lst
+  else:
+    if (func(cons_lst[0])):
+      link(cons_lst[0], filter(func, cons_lst[1]))
+    else:
+      filter(func, cons_lst[1])
+
+def fold_right(func, base, cons_lst):
+  if length(cons_lst) == 0:
+    base
+  else:
+    func(cons_lst[0], fold_right(func, base, cons_lst[1]))
+
+# mapping 1-arg lambda over list
+def test_negate():
+  let negate = (lambda(bool): !(bool)) in
+    let bool_lst = (true, (false, (true, nil))) in
+      print(map(negate, bool_lst));
+      print(bool_lst)
+
+# fold_right using 2-arg lambda
+def test_max():
+  let max = (lambda (x, y): if x > y: x else: y) in
+    let int_lst = (5, (2, (2, (10, (3, nil))))) in
+      print(fold_right(max, int_lst[0], int_lst))
+
+# test that closure can get free var
+def test_greater_than():
+  let min = 4 in
+    let greater_than = (lambda (x): x > min) in
+      let int_lst = (5, (2, (2, (10, (3, nil))))) in
+        filter(greater_than, int_lst)
+
+test_negate();
+test_max();
+test_greater_than()

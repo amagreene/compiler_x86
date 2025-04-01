@@ -1,0 +1,26 @@
+
+def binary_tree_search(tree, target):
+    if (tree == nil) || (tree == target): tree
+    else:
+        if istuple(tree):
+            print(tree[0]);
+            if tree[0] == target:
+                tree[0]
+            else:
+                if target < tree[0]:
+                    binary_tree_search(tree[1], target)
+                else:
+                    binary_tree_search(tree[2], target)
+        else:
+            print(tree);
+            nil
+
+
+
+
+let tree = (8, (3, 1, (6, 4, 7)), (10, nil, (14, 13, nil))) in
+print(binary_tree_search(tree, 4));
+print(binary_tree_search(tree, 13));
+print(binary_tree_search(tree, 8));
+print(binary_tree_search(tree, 0));
+print(binary_tree_search(tree, 9))

@@ -1,0 +1,4 @@
+(false, (true, (false, nil)))
+(true, (false, (true, nil)))
+10
+(5, (10, nil))
