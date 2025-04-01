@@ -931,8 +931,9 @@ let anf (p : tag program) : unit aprogram =
 
 (* Finds the set of free variables and live variables in the given aexpr *)
 (* FREE VARIABLES --> First Set, LIVE VARIABLES --> Second set*)
-let free_and_live_vars (e : 'a aexpr) : (StringSet.t * StringSet.t) =
-  let rec immexpr_free_vars (e : 'a immexpr) (bound_vars : StringSet.t) : (StringSet.t * StringSet.t) =
+let free_and_live_vars (e : 'a aexpr) : StringSet.t * StringSet.t =
+  let rec immexpr_free_vars (e : 'a immexpr) (bound_vars : StringSet.t) : StringSet.t * StringSet.t
+      =
     match e with
     | ImmNum _ -> (StringSet.empty, StringSet.empty)
     | ImmBool _ -> (StringSet.empty, StringSet.empty)
@@ -942,80 +943,93 @@ let free_and_live_vars (e : 'a aexpr) : (StringSet.t * StringSet.t) =
         else
           (StringSet.singleton str, StringSet.singleton str)
     | ImmNil _ -> (StringSet.empty, StringSet.empty)
-  and cexpr_free_vars (e : 'a cexpr) (bound_vars : StringSet.t) : (StringSet.t * StringSet.t) =
+  and cexpr_free_vars (e : 'a cexpr) (bound_vars : StringSet.t) : StringSet.t * StringSet.t =
     match e with
     | CIf (cond, thn, els, _) ->
         let free_cond_set, live_cond_set = immexpr_free_vars cond bound_vars in
         let free_thn_set, live_thn_set = aexpr_free_vars thn bound_vars in
         let free_els_set, live_els_set = aexpr_free_vars els bound_vars in
-        (StringSet.union (StringSet.union free_cond_set free_thn_set) free_els_set), 
-        (StringSet.union (StringSet.union live_cond_set live_thn_set) live_els_set)
+        ( StringSet.union (StringSet.union free_cond_set free_thn_set) free_els_set,
+          StringSet.union (StringSet.union live_cond_set live_thn_set) live_els_set )
     | CPrim1 (_, expr, _) -> immexpr_free_vars expr bound_vars
     | CPrim2 (_, expr1, expr2, _) ->
         let free_expr1_set, live_expr1_set = immexpr_free_vars expr1 bound_vars in
         let free_expr2_set, live_expr2_set = immexpr_free_vars expr2 bound_vars in
-        (StringSet.union free_expr1_set free_expr2_set), (StringSet.union live_expr1_set live_expr2_set)
+        ( StringSet.union free_expr1_set free_expr2_set,
+          StringSet.union live_expr1_set live_expr2_set )
     | CApp (func, args, _, _) ->
         let free_func_set, live_func_set = immexpr_free_vars func bound_vars in
         let free_args_set, live_args_set =
           List.fold_right
             (fun arg (old_free_set, old_live_set) ->
-              let free_arg_set, live_arg_set = immexpr_free_vars arg bound_vars in 
-              (StringSet.union free_arg_set old_free_set),  (StringSet.union live_arg_set old_live_set))   
-            args (StringSet.empty, StringSet.empty)
+              let free_arg_set, live_arg_set = immexpr_free_vars arg bound_vars in
+              (StringSet.union free_arg_set old_free_set, StringSet.union live_arg_set old_live_set) )
+            args
+            (StringSet.empty, StringSet.empty)
         in
-        (StringSet.union free_func_set free_args_set), (StringSet.union live_func_set live_args_set)
+        (StringSet.union free_func_set free_args_set, StringSet.union live_func_set live_args_set)
     | CImmExpr immexpr -> immexpr_free_vars immexpr bound_vars
     | CTuple (items, _) ->
         List.fold_right
-          (fun arg old_set -> StringSet.union (immexpr_free_vars arg bound_vars) old_set)
-          items (StringSet.empty, StringSet.empty)
-
-
+          (fun arg (old_free_set, old_live_set) ->
+            let free_arg_set, live_arg_set = immexpr_free_vars arg bound_vars in
+            (StringSet.union free_arg_set old_free_set, StringSet.union live_arg_set old_live_set) )
+          items
+          (StringSet.empty, StringSet.empty)
     | CGetItem (tuple, index, _) ->
-        let tuple_set = immexpr_free_vars tuple bound_vars in
-        let index_set = immexpr_free_vars index bound_vars in
-        StringSet.union tuple_set index_set
-    | CSetItem (tuple, index, new_val, _) ->
-        let tuple_set = immexpr_free_vars tuple bound_vars in
-        let index_set = immexpr_free_vars index bound_vars in
-        let new_val_set = immexpr_free_vars new_val bound_vars in
-        StringSet.union (StringSet.union tuple_set index_set) new_val_set
+        let free_tuple_set, live_tuple_set = immexpr_free_vars tuple bound_vars in
+        let free_index_set, live_index_set = immexpr_free_vars index bound_vars in
+        ( StringSet.union free_tuple_set free_index_set,
+          StringSet.union live_tuple_set live_index_set )
+    | CSetItem (tuple, index, set_val, _) ->
+        let free_tuple_set, live_tuple_set = immexpr_free_vars tuple bound_vars in
+        let free_index_set, live_index_set = immexpr_free_vars index bound_vars in
+        let free_set_val_set, live_set_val_set = immexpr_free_vars set_val bound_vars in
+        ( StringSet.union (StringSet.union free_tuple_set free_index_set) free_set_val_set,
+          StringSet.union (StringSet.union live_tuple_set live_index_set) live_set_val_set )
     | CLambda (args, body, _) ->
         let new_bound_vars = StringSet.union (StringSet.of_list args) bound_vars in
         aexpr_free_vars body new_bound_vars
-  and aexpr_free_vars (e : 'a aexpr) (bound_vars : StringSet.t) :  (StringSet.t * StringSet.t) =
+  and aexpr_free_vars (e : 'a aexpr) (bound_vars : StringSet.t) : StringSet.t * StringSet.t =
     match e with
     | ASeq (expr1, expr2, _) ->
-        let expr1_set = cexpr_free_vars expr1 bound_vars in
-        let expr2_set = aexpr_free_vars expr2 bound_vars in
-        StringSet.union expr1_set expr2_set
+        let free_expr1_set, live_expr1_set = cexpr_free_vars expr1 bound_vars in
+        let free_expr2_set, live_expr2_set = aexpr_free_vars expr2 bound_vars in
+        ( StringSet.union free_expr1_set free_expr2_set,
+          StringSet.union live_expr1_set live_expr2_set )
     | ALet (id, assign_val, body, _) ->
-        let assign_val_set = cexpr_free_vars assign_val bound_vars in
+        let free_assign_val_set, live_assign_val_set = cexpr_free_vars assign_val bound_vars in
         let new_seen_vars = StringSet.add id bound_vars in
-        let body_set = aexpr_free_vars body new_seen_vars in
-        StringSet.union assign_val_set body_set
+        let free_body_set, live_body_set = aexpr_free_vars body new_seen_vars in
+        ( StringSet.union free_assign_val_set free_body_set,
+          StringSet.union live_assign_val_set live_body_set )
     | ACExpr cexpr -> cexpr_free_vars cexpr bound_vars
     | ALetRec (bindings, body, _) ->
-        let new_seen_vars, free_var_bindings =
+        let new_seen_vars, free_var_bindings, live_var_bindings =
           List.fold_right
-            (fun binding (old_bound_vars, old_free_vars) ->
+            (fun binding (old_bound_vars, old_free_vars, old_live_vars) ->
               let id, assign_value = binding in
               let seen_vars = StringSet.add id old_bound_vars in
-              let assign_value_set = cexpr_free_vars assign_value seen_vars in
-              (seen_vars, StringSet.union assign_value_set old_free_vars) )
-            bindings (bound_vars, StringSet.empty)
+              let free_assign_value_set, live_assign_value_set =
+                cexpr_free_vars assign_value seen_vars
+              in
+              ( seen_vars,
+                StringSet.union free_assign_value_set old_free_vars,
+                StringSet.union live_assign_value_set old_live_vars ) )
+            bindings
+            (bound_vars, StringSet.empty, StringSet.empty)
         in
-        let body_set = aexpr_free_vars body new_seen_vars in
-        StringSet.union free_var_bindings body_set
+        let free_body_set, live_body_set = aexpr_free_vars body new_seen_vars in
+        ( StringSet.union free_var_bindings free_body_set,
+          StringSet.union live_var_bindings live_body_set )
   in
   aexpr_free_vars e StringSet.empty
 ;;
 
 (* FREE VARIABLES --> First Set, LIVE VARIABLES --> Second set*)
 let free_live_vars_cache (prog : 'a aprogram) : StringSet.t aprogram =
-  let rec immexpr_free_vars_cache (e : 'a immexpr) (bound_vars : StringSet.t) : (StringSet.t * StringSet.t) immexpr
-      =
+  let rec immexpr_free_vars_cache (e : 'a immexpr) (bound_vars : StringSet.t) :
+      (StringSet.t * StringSet.t) immexpr =
     match e with
     | ImmNum (num, _) -> ImmNum (num, (StringSet.empty, StringSet.empty))
     | ImmBool (bool, _) -> ImmBool (bool, (StringSet.empty, StringSet.empty))
@@ -1025,14 +1039,13 @@ let free_live_vars_cache (prog : 'a aprogram) : StringSet.t aprogram =
         else
           ImmId (str, (StringSet.singleton str, StringSet.singleton str))
     | ImmNil _ -> ImmNil (StringSet.empty, StringSet.empty)
-
-  and cexpr_free_vars_cache (e : 'a cexpr) (bound_vars : StringSet.t) : (StringSet.t  * StringSet.t ) cexpr =
+  and cexpr_free_vars_cache (e : 'a cexpr) (bound_vars : StringSet.t) :
+      (StringSet.t * StringSet.t) cexpr =
     match e with
     | CIf (cond, thn, els, _) ->
         let new_cond = immexpr_free_vars_cache cond bound_vars in
         let new_thn = aexpr_free_vars_cache thn bound_vars in
         let new_els = aexpr_free_vars_cache els bound_vars in
-
         let cond_set = free_and_live_vars (ACExpr (CImmExpr cond)) in
         let thn_set = free_and_live_vars thn in
         let els_set = free_and_live_vars els in
