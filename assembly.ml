@@ -21,6 +21,7 @@ type reg =
   | R15
   | RBX
   | CL
+  | AL
 
 type size =
   | QWORD_PTR
@@ -91,6 +92,7 @@ let r_to_asm (r : reg) : string =
   | R15 -> "R15"
   | RBX -> "RBX"
   | CL -> "CL"
+  | AL -> "AL"
 ;;
 
 let rec arg_to_asm (a : arg) : string =

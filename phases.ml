@@ -27,7 +27,7 @@ type phase =
   | AddedNatives of sourcespan program
   | Tagged of tag program
   | ANFed of tag aprogram
-  | Located of tag aprogram * arg name_envt name_envt
+  | Located of tag aprogram * arg name_envt tag_envt
   | Result of string
 
 (* These functions simply apply a phase constructor, because OCaml
@@ -141,8 +141,8 @@ let print_trace (trace : phase list) : string list =
         ^ "\nEnvs:\n"
         ^ ExtString.String.join "\n"
             (List.map
-               (fun (name, env) ->
-                 name
+               (fun (tag, env) ->
+                 string_of_int tag
                  ^ ":\n\t"
                  ^ ExtString.String.join "\n\t"
                      (List.map (fun (name, arg) -> name ^ "=>" ^ arg_to_asm arg) env) )
