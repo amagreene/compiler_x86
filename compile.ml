@@ -1078,13 +1078,13 @@ let free_live_vars_cache (prog : 'a aprogram) : (StringSet.t * StringSet.t) apro
         CApp (new_func, new_args, call_type, (StringSet.union free_func_set free_args_set, StringSet.union live_func_set live_args_set))
     | CImmExpr immexpr -> CImmExpr (immexpr_free_vars_cache immexpr bound_vars)
     | CTuple (items, _) ->
-        let free_items_set, live_items_set, new_free_items, new_live_items =
+        let free_items_set, live_items_set, new_items =
           List.fold_right
-            (fun item (old_free_set, old_live_set, old_free_items, old_live_items) ->
+            (fun item (old_free_set, old_live_set, old_items) ->
               let new_item = immexpr_free_vars_cache item bound_vars in
               let free_item_set, live_item_set = free_and_live_vars (ACExpr (CImmExpr item)) in
-              (((StringSet.union free_item_set old_free_set), (StringSet.union live_item_set old_live_set), (new_item :: old_free_items), new_item :: old_live_items)))
-            items (StringSet.empty, StringSet.empty, [], [])
+              (((StringSet.union free_item_set old_free_set), (StringSet.union live_item_set old_live_set), (new_item :: old_items))))
+            items (StringSet.empty, StringSet.empty, [])
         in
         CTuple (new_items, (free_items_set, live_items_set))
     | CGetItem (tuple, index, _) ->
