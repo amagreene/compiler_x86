@@ -1408,7 +1408,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let temp_name_end = sprintf "temp_%d_end" lambda_tag in
       let var_count = deepest_stack body lambda_env in
       let args_length = List.length args in
-      let free_variables = StringSet.elements (free_and_live_vars (ACExpr e)) in
+      let free_variables_set, live_variables_set = (free_and_live_vars (ACExpr e)) in
+      let free_variables, live_variables = (StringSet.elements free_variables_set, StringSet.elements live_variables_set) in
+      (* TODO: use live_variables *)
       let num_free_vars = List.length free_variables in
       let heap_addition = Int64.of_int ((4 + num_free_vars) * word_size) in
       let move_args_into_closure_instr =
