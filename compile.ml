@@ -699,13 +699,8 @@ let rename_and_tag (p : tag program) : tag program =
     | EBool _ -> e
     | ENil _ -> e
     | EId (name, tag) -> ( try EId (find env name, tag) with InternalCompilerError _ -> e )
-    | EApp (func, args, native, tag) ->
+    | EApp (func, args, call_type, tag) ->
         let func = helpE env func in
-        let call_type =
-          (* TODO: If you want, try to determine whether func is a known function name, and if so,
-             whether it's a Snake function or a Native function *)
-          Snake
-        in
         EApp (func, List.map (helpE env) args, call_type, tag)
     | ELet (binds, body, tag) ->
         let binds', env' = helpBG env binds in
@@ -1907,7 +1902,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ICall (RegOffset (1, RAX)) ]
       @ [(* cleaning up stack *) IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
   | CApp (lambda_name, args, Native, _tag) -> (
-    (* TODO: call native_call instead? *)
     match lambda_name with
     | ImmId (name, _) -> (
         let fun_name = List.hd (String.split_on_char '_' name) in
