@@ -1067,13 +1067,13 @@ let free_live_vars_cache (prog : 'a aprogram) : (StringSet.t * StringSet.t) apro
     | CApp (func, args, call_type, _) ->
         let new_func = immexpr_free_vars_cache func bound_vars in
         let free_func_set, live_func_set = free_and_live_vars (ACExpr (CImmExpr func)) in
-        let free_args_set, live_args_set, new_free_args, new_live_args =
+        let free_args_set, live_args_set, new_args =
           List.fold_right
-            (fun arg (free_set, live_set, old_free_args, old_live_args) ->
+            (fun arg (free_set, live_set, old_args) ->
               let new_arg = immexpr_free_vars_cache arg bound_vars in
               let free_arg_set, live_arg_set = free_and_live_vars (ACExpr (CImmExpr arg)) in
-              ((StringSet.union free_arg_set free_set), (StringSet.union live_arg_set live_set), (new_arg :: old_free_args), new_arg :: old_live_args))
-            args (StringSet.empty, StringSet.empty, [], [])
+              ((StringSet.union free_arg_set free_set), (StringSet.union live_arg_set live_set), (new_arg :: old_args)))
+            args (StringSet.empty, StringSet.empty, [])
         in
         CApp (new_func, new_args, call_type, (StringSet.union free_func_set free_args_set, StringSet.union live_func_set live_args_set))
     | CImmExpr immexpr -> CImmExpr (immexpr_free_vars_cache immexpr bound_vars)
