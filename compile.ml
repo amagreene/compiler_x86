@@ -1127,21 +1127,22 @@ let free_live_vars_cache (prog : 'a aprogram) : (StringSet.t * StringSet.t) apro
         ALet (id, new_assign_val, new_body, (StringSet.union free_assign_val_set free_body_set, StringSet.union live_assign_val_set live_body_set))
     | ACExpr cexpr -> ACExpr (cexpr_free_vars_cache cexpr bound_vars)
     | ALetRec (bindings, body, _) ->
-        let new_seen_vars, free_var_bindings, old_var_bindings, new_bindings =
+        let new_seen_vars, free_var_bindings, live_var_bindings, new_bindings =
           List.fold_right
             (fun binding (old_bound_vars, old_free_vars, old_live_vars, old_bindings) ->
-              let id, assign_value = binding in
+              let (id, assign_value) = binding in
               let seen_vars = StringSet.add id old_bound_vars in
               let new_assign_value = cexpr_free_vars_cache assign_value bound_vars in
               let free_assign_value_set, live_assign_value_set = free_and_live_vars (ACExpr assign_value) in
               ( seen_vars,
-                (StringSet.union free_assign_value_set old_free_vars, StringSet.union live_assign_value_set old_free_vars),
+                (StringSet.union free_assign_value_set old_free_vars), 
+                (StringSet.union live_assign_value_set old_live_vars),
                 (id, new_assign_value) :: old_bindings ) )
-            bindings (bound_vars, StringSet.empty, StringSet.empty [])
+            bindings (bound_vars, StringSet.empty, StringSet.empty, [])
         in
         let new_body = aexpr_free_vars_cache body new_seen_vars in
         let free_body_set, live_body_set = free_and_live_vars body in
-        ALetRec (new_bindings, new_body, (StringSet.union free_var_bindings free_body_set, StringSet.union free_var_bindings live_body_set))
+        ALetRec (new_bindings, new_body, (StringSet.union free_var_bindings free_body_set, StringSet.union live_var_bindings live_body_set))
   in
   match prog with
   | AProgram (main, _) ->
