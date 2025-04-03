@@ -31,6 +31,13 @@ let add_edge (g : grapht) (n1 : string) (n2 : string) : grapht =
   add_directed_edge g' n2 n1
 ;;
 
+let remove_node (g: grapht) (n : string) : grapht = 
+  if Graph.mem n g then 
+    let g' = Graph.remove n g in 
+    Graph.mapi (fun _ neighbors -> NeighborSet.remove n neighbors) g'
+  else
+    failwith "Something went wrong"
+
 let get_neighbors (g : grapht) (name : string) : string list =
   if Graph.mem name g then
     NeighborSet.fold (fun n ns -> n :: ns) (Graph.find name g) []
