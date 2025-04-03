@@ -7,6 +7,12 @@ open Errors
 open Graph
 module StringSet = Set.Make (String)
 
+module ArgSet = Set.Make (struct
+  type t = arg
+
+  let compare = compare
+end)
+
 type 'a name_envt = (string * 'a) list
 
 type 'a tag_envt = (tag * 'a) list
@@ -1309,7 +1315,65 @@ let interfere (e : (StringSet.t * StringSet.t * tag) aexpr) : grapht =
 ;;
 
 let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
-  raise (NotYetImplemented "Implement graph coloring for racer")
+  (* helper for composite expressions *)
+  let rec find_smallest
+      (graph : grapht)
+      (vertices : string list)
+      (current_smallest_size : int)
+      (current_smallest_node : string) : int * string =
+    match vertices with
+    | [] -> (current_smallest_size, current_smallest_node)
+    | x :: xs ->
+        let neighbors = get_neighbors graph x in
+        let total_neighbors = List.length neighbors in
+        if total_neighbors < current_smallest_size then
+          (total_neighbors, x)
+        else
+          find_smallest graph xs current_smallest_size current_smallest_node
+  and generate_worklist (g : grapht) (workstack : string list) : string list =
+    let all_vertices = get_vertices g in
+    if List.length all_vertices == 0 then
+      workstack
+    else
+      let init_vertex = List.nth all_vertices 0 in
+      let init_size = List.length (get_neighbors g init_vertex) in
+      let _, smallest_vertex = find_smallest g all_vertices init_size init_vertex in
+      let new_graph = remove_node g smallest_vertex in
+      let new_workstack = smallest_vertex :: workstack in
+      generate_worklist new_graph new_workstack
+  and color_node (node : string) (g : grapht) (current_colorings : arg name_envt) (si : int) :
+      int * arg name_envt =
+    let all_colors = ArgSet.of_list [Reg R12; Reg R13; Reg R14; Reg RBX] in
+    let node_neighbors = get_neighbors g node in
+    let used_colors =
+      ArgSet.of_list
+        (List.fold_right
+           (fun neighbor old_colors ->
+             let potential_color = find_opt current_colorings neighbor in
+             match potential_color with
+             | Some x -> x :: old_colors
+             | None -> old_colors )
+           node_neighbors [] )
+    in
+    let remaining_colors = ArgSet.diff all_colors used_colors in
+    if ArgSet.cardinal remaining_colors = 0 then
+      (si + 1, (node, RegOffset (si + 1, RSP)) :: current_colorings)
+    else
+      let color = ArgSet.min_elt remaining_colors in
+      (si, (node, color) :: current_colorings)
+  and create_environment
+      (worklist : string list)
+      (g : grapht)
+      (current_colorings : arg name_envt)
+      (si : int) : arg name_envt =
+    match worklist with
+    | [] -> current_colorings
+    | x :: xs ->
+        let new_si, new_env = color_node x g current_colorings si in
+        create_environment xs g new_env new_si
+  in
+  let final_workstack = generate_worklist g [] in
+  create_environment final_workstack g init_env 0
 ;;
 
 let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag_envt =
