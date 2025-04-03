@@ -1,0 +1,32 @@
+let interfere (e : (StringSet.t * StringSet.t * tag) aexpr) : grapht =
+  (* helper for composite expressions *)
+  let rec interfere_immexpr (e: tag immexpr) : grapht = 
+    match e with 
+    | ImmNum (num, _) -> failwith "todo"
+    | ImmBool (b, _) -> failwith "todo"
+    | ImmId (id, _) -> failwith "todo"
+    | ImmNil _ -> failwith "todo"
+  and interfere_cexpr
+      (e : tag cexpr)
+      (live_var : StringSet.t) : grapht =
+    match e with
+    | CIf (_, thn, els, _) -> failwith "todo"
+    | CLambda (args, body, lambda_tag) -> failwith "todo"
+    | CPrim1 (op, expr, _) -> failwith "todo"
+    | CPrim2 (op, expr1, expr2, _) -> failwith "todo"
+    | CApp (func_name, args, call_type, _) -> failwith "todo"
+    | CImmExpr immexpr ->  failwith "todo"
+    | CTuple (items, _) -> failwith "todo"
+    | CGetItem (tuple, index, _) -> failwith "todo"
+    | CSetItem (tuple, index, new_val, _) -> failwith "todo"
+  (* helper for ANF expressions *)
+  and interfere_aexpr (e : (StringSet.t * StringSet.t * tag) aexpr) (live_vars : StringSet.t) : grapht =
+    match e with
+    | ASeq (expr1, expr2, _) -> failwith "todo"
+    | ALet (id, assign_val, body, _) -> failwith "todo"
+
+    | ALetRec (bindings, body, _) -> failwith "todo"
+    | ACExpr cexpr -> failwith "todo"
+  in
+  interfere_aexpr e
+;;

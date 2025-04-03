@@ -1263,8 +1263,49 @@ let naive_stack_allocation (prog : tag aprogram) : tag aprogram * arg name_envt 
 
 (* IMPLEMENT THE BELOW *)
 
-let interfere (e : StringSet.t aexpr) (live : StringSet.t) : grapht =
-  raise (NotYetImplemented "Generate interference graphs from expressions for racer")
+let rec add_to_graph (graph : grapht) (key : string) (new_values : string list) : grapht =
+  match new_values with
+  | [] -> graph
+  | x :: xs ->
+      let new_graph = add_edge graph key x in
+      add_to_graph new_graph key xs
+;;
+
+let interfere (e : (StringSet.t * StringSet.t * tag) aexpr) : grapht =
+  (* helper for composite expressions *)
+  let rec interfere_cexpr
+      (e : (StringSet.t * StringSet.t * tag) cexpr)
+      (current_live_vars : StringSet.t)
+      (current_graph : grapht) : grapht =
+    match e with
+    | CIf (_, thn, els, _) ->
+        let thn_graph = interfere_aexpr thn current_live_vars current_graph in
+        interfere_aexpr els current_live_vars thn_graph
+    | CLambda (args, body, lambda_tag) -> failwith "todo"
+    | _ ->
+        StringSet.fold
+          (fun s old_graph ->
+            let rest = StringSet.remove s current_live_vars in
+            let rest_as_list = StringSet.elements rest in
+            add_to_graph old_graph s rest_as_list )
+          current_live_vars current_graph
+  (* helper for ANF expressions *)
+  and interfere_aexpr
+      (e : (StringSet.t * StringSet.t * tag) aexpr)
+      (current_live_vars : StringSet.t)
+      (current_graph : grapht) : grapht =
+    match e with
+    | ASeq (expr1, expr2, _) ->
+        let expr1_graph = interfere_cexpr expr1 current_live_vars current_graph in
+        interfere_aexpr expr2 current_live_vars expr1_graph
+    | ALet (id, assign_val, body, _) ->
+        let assign_val_graph = interfere_cexpr assign_val current_live_vars current_graph in
+        let new_live_vars = StringSet.add id current_live_vars in
+        interfere_aexpr body new_live_vars assign_val_graph
+    | ALetRec (bindings, body, _) -> failwith "todo"
+    | ACExpr cexpr -> interfere_cexpr cexpr current_live_vars current_graph
+  in
+  interfere_aexpr e StringSet.empty Graph.empty
 ;;
 
 let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
