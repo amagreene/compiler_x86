@@ -1204,6 +1204,40 @@ let naive_stack_allocation (prog : tag aprogram) : tag aprogram * arg name_envt 
 
 (* IMPLEMENT THE BELOW *)
 
+let live_vars (e : (StringSet.t * tag) aexpr) : StringSet.t =
+  (* helper for composite expressions *)
+  let rec live_vars_immexpr (e : (StringSet.t * tag) immexpr) : StringSet.t =
+    match e with
+    | ImmNum (_, (free_var, _))
+     |ImmBool (_, (free_var, _))
+     |ImmId (_, (free_var, _))
+     |ImmNil (free_var, _) -> free_var
+  and live_vars_cexpr (e : (StringSet.t * tag) cexpr) : StringSet.t =
+    match e with
+    | CIf (cond, thn, els, _) ->
+        StringSet.union (live_vars_immexpr cond)
+          (StringSet.union (live_vars_aexpr thn) (live_vars_aexpr els))
+    | CLambda (_, _, (free_vars, _)) -> free_vars
+    | CPrim1 (_, _, (free_vars, _)) -> free_vars
+    | CPrim2 (_, _, _, (free_vars, _)) -> free_vars
+    | CApp (_, _, _, (free_vars, _)) -> free_vars
+    | CImmExpr immexpr -> live_vars_immexpr immexpr
+    | CTuple (_, (free_vars, _)) -> free_vars
+    | CGetItem (_, _, (free_vars, _)) -> free_vars
+    | CSetItem (_, _, _, (free_vars, _)) -> free_vars
+  (* helper for ANF expressions *)
+  and live_vars_aexpr (e : (StringSet.t * tag) aexpr) : StringSet.t =
+    match e with
+    | ASeq (expr1, expr2, _) -> StringSet.union (live_vars_cexpr expr1) (live_vars_aexpr expr2)
+    | ALet (id, _, body, (free_vars, _)) ->
+        StringSet.diff (StringSet.union free_vars (live_vars_aexpr body)) (StringSet.of_list [id])
+    | ALetRec (_, body, (free_vars, _)) -> StringSet.union free_vars (live_vars_aexpr body)
+    (* TODO: is this correcT? *)
+    | ACExpr cexpr -> live_vars_cexpr cexpr
+  in
+  live_vars_aexpr e
+;;
+
 let interfere (e : (StringSet.t * StringSet.t * tag) aexpr) : grapht =
   (* helper for composite expressions *)
   let rec interfere_cexpr
