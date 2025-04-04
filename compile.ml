@@ -1183,54 +1183,68 @@ type freevars = StringSet.t
 
 type livevars = StringSet.t
 
-let live_vars (e : (freevars * tag) aexpr) (live_out_set : StringSet.t) : livevars =
-  (* helper for composite expressions *)
-  let rec live_vars_immexpr (e : (freevars * tag) immexpr) (live_out_set : StringSet.t) : livevars =
+(* output is new set of live vars (live_out) and new graph *)
+let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
+  let rec interfere_immexpr
+      (e : (freevars * tag) immexpr)
+      (live_out : livevars)
+      (current_graph : grapht) : livevars * grapht =
     match e with
-    | ImmNum (_, (free_var, _))
-     |ImmBool (_, (free_var, _))
-     |ImmId (_, (free_var, _))
-     |ImmNil (free_var, _) -> StringSet.union free_var live_out_set
-  and live_vars_cexpr (e : (StringSet.t * tag) cexpr) (live_out_set : StringSet.t) : livevars =
+    | ImmNum (_, (fv, _)) | ImmBool (_, (fv, _)) | ImmNil (fv, _) | ImmId (_, (fv, _)) ->
+        let live_in = StringSet.union fv live_out in
+        (live_in, make_interconnected_graph current_graph live_in)
+  and interfere_cexpr (e : (freevars * tag) cexpr) (live_out : livevars) (current_graph : grapht) :
+      livevars * grapht =
     match e with
     | CIf (cond, thn, els, _) ->
-        StringSet.union
-          (live_vars_immexpr cond live_out_set)
-          (StringSet.union (live_vars_aexpr thn live_out_set) (live_vars_aexpr els live_out_set))
-    | CLambda (_, _, (free_var, _)) -> StringSet.union free_var live_out_set
-    | CPrim1 (_, _, (free_var, _)) -> StringSet.union free_var live_out_set
-    | CPrim2 (_, _, _, (free_var, _)) -> StringSet.union free_var live_out_set
-    | CApp (_, _, _, (free_var, _)) -> StringSet.union free_var live_out_set
-    | CImmExpr immexpr -> live_vars_immexpr immexpr live_out_set
-    | CTuple (_, (free_var, _)) -> StringSet.union free_var live_out_set
-    | CGetItem (_, _, (free_var, _)) -> StringSet.union free_var live_out_set
-    | CSetItem (_, _, _, (free_var, _)) -> StringSet.union free_var live_out_set
+        let els_live_out, els_graph = interfere_aexpr els live_out current_graph in
+        let thn_live_out, thn_graph = interfere_aexpr thn live_out els_graph in
+        interfere_immexpr cond (StringSet.union els_live_out thn_live_out) thn_graph
+    | CLambda (args, body, lambda_tag) -> failwith "todo"
+    | CPrim1 (_, _, (fv, _))
+     |CPrim2 (_, _, _, (fv, _))
+     |CApp (_, _, _, (fv, _))
+     |CTuple (_, (fv, _))
+     |CGetItem (_, _, (fv, _))
+     |CSetItem (_, _, _, (fv, _)) ->
+        let live_in = StringSet.union fv live_out in
+        (live_in, make_interconnected_graph current_graph live_in)
+    | CImmExpr immexpr -> interfere_immexpr immexpr live_out current_graph
   (* helper for ANF expressions *)
-  and live_vars_aexpr (e : (freevars * tag) aexpr) (live_out_set : StringSet.t) : livevars =
+  and interfere_aexpr (e : (freevars * tag) aexpr) (live_out : livevars) (current_graph : grapht) :
+      livevars * grapht =
     match e with
     | ASeq (expr1, expr2, _) ->
-        let new_live_out_set = live_vars_aexpr expr2 live_out_set in
-        live_vars_cexpr expr1 new_live_out_set
-    | ALet (id, _, body, (free_vars, _)) ->
-        StringSet.diff
-          (StringSet.union free_vars (live_vars_aexpr body live_out_set))
-          (StringSet.singleton id)
-    | ALetRec (bindings, body, (free_vars, _)) ->
-        (* to support self/mutual recursion, we need to add the ids 
-        of each lambda binding to the live var environment *)
+        let expr2_live_out, expr2_graph = interfere_aexpr expr2 live_out current_graph in
+        interfere_cexpr expr1 expr2_live_out expr2_graph
+    | ALet (id, assign_val, body, _) ->
+        (* TODO: document the case the zack talked about that explains we why do the set removal *)
+        let body_live_out, body_graph =
+          interfere_aexpr body (StringSet.add id live_out) current_graph
+        in
+        let body_without_assign = StringSet.remove id body_live_out in
+        let assign_live_out, assign_graph =
+          interfere_cexpr assign_val body_without_assign body_graph
+        in
+        (StringSet.remove id assign_live_out, assign_graph)
+    | ALetRec (bindings, body, _) ->
         let fun_names = StringSet.of_list (List.map (fun (name, _) -> name) bindings) in
-        let live_and_fun_names = StringSet.union fun_names live_out_set in
-        StringSet.diff
-          (StringSet.union free_vars (live_vars_aexpr body live_and_fun_names))
-          fun_names
-    | ACExpr cexpr -> live_vars_cexpr cexpr live_out_set
+        let body_live_out, body_graph =
+          interfere_aexpr body (StringSet.union fun_names live_out) current_graph
+        in
+        let assign_live_out, assign_graph =
+          List.fold_left
+            (fun (live_out, bind_graph) (_, assign_val) ->
+              interfere_cexpr assign_val live_out bind_graph )
+            (body_live_out, body_graph) bindings
+        in
+        (StringSet.diff assign_live_out fun_names, assign_graph)
+    (* interfere_cexpr assign_val body_live_out body_graph *)
+    (* in *)
+    (* (StringSet.remove id assign_live_out, assign_graph) *)
+    | ACExpr cexpr -> interfere_cexpr cexpr live_out current_graph
   in
-  live_vars_aexpr e live_out_set
-;;
-
-let interfere (e : (freevars * tag) aexpr) : grapht =
-  let nodes_in_graph = live_vars e StringSet.empty in
-  make_interconnected_graph Graph.empty nodes_in_graph
+  interfere_aexpr e StringSet.empty Graph.empty
 ;;
 
 let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
