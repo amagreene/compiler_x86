@@ -31,6 +31,15 @@ let add_edge (g : grapht) (n1 : string) (n2 : string) : grapht =
   add_directed_edge g' n2 n1
 ;;
 
+let rec add_edges (graph : grapht) (key : string) (new_edges : string list) : grapht =
+  match new_edges with
+  | [] -> graph
+  | x :: xs ->
+      let new_graph = add_edge graph key x in
+      add_edges new_graph key xs
+;;
+
+
 let remove_node (g: grapht) (n : string) : grapht = 
   if Graph.mem n g then 
     let g' = Graph.remove n g in 
