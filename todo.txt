@@ -1,3 +1,18 @@
+when unpacking a closure, need to move free vars to places where they are found in the environmetn
+otherwise same
+in register alloc, make the bindings for the arg environment
+
+maybe lambda is its own graph?
+
+
+
+
+
+
+
+
+
+
 let interfere (e : (StringSet.t * StringSet.t * tag) aexpr) : grapht =
   (* helper for composite expressions *)
   let rec interfere_immexpr (e: tag immexpr) : grapht = 

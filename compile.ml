@@ -1200,7 +1200,9 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         let els_live_out, els_graph = interfere_aexpr els live_out current_graph in
         let thn_live_out, thn_graph = interfere_aexpr thn live_out els_graph in
         interfere_immexpr cond (StringSet.union els_live_out thn_live_out) thn_graph
-    | CLambda (args, body, lambda_tag) -> failwith "todo"
+    | CLambda (args, body, (fv, _)) -> 
+      let arg_graph = make_interconnected_graph current_graph (StringSet.of_list args) in
+      interfere_aexpr body arg_graph
     | CPrim1 (_, _, (fv, _))
      |CPrim2 (_, _, _, (fv, _))
      |CApp (_, _, _, (fv, _))
@@ -1229,6 +1231,7 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         (StringSet.remove id assign_live_out, assign_graph)
     | ALetRec (bindings, body, _) ->
         let fun_names = StringSet.of_list (List.map (fun (name, _) -> name) bindings) in
+        (* TODO: look at notes again because we might not want to recur into body *)
         let body_live_out, body_graph =
           interfere_aexpr body (StringSet.union fun_names live_out) current_graph
         in
