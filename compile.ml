@@ -1305,12 +1305,10 @@ let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
 
 let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag_envt =
   (* helper for composite expressions *)
-  let rec ra_cexpr
-      (e : (neighborst * neighborst * tag) cexpr)
-      (overall_env : arg name_envt tag_envt)
-      (si0 : int) : arg name_envt tag_envt * int =
+  let rec ra_cexpr (e : (neighborst * tag) cexpr) (overall_env : arg name_envt tag_envt) (si0 : int)
+      : arg name_envt tag_envt * int =
     match e with
-    | CIf (_, thn, els, (free_var, _, if_tag)) ->
+    | CIf (_, thn, els, (free_var, if_tag)) ->
         let _, if_stack_spots =
           List.fold_right
             (fun variable (stack_index, old_stack_spots) ->
@@ -1322,7 +1320,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         let if_env = (if_tag, if_stack_spots) :: overall_env in
         let thn_env, si1 = ra_aexpr thn if_env si0 in
         ra_aexpr els thn_env si1
-    | CLambda (args, body, (free_var, _, lambda_tag)) ->
+    | CLambda (args, body, (free_var, lambda_tag)) ->
         let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
         let _, lambda_stack_spots =
           List.fold_right
@@ -1336,12 +1334,10 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         ra_aexpr body lambda_env si0
     | _ -> (overall_env, si0)
   (* helper for ANF expressions *)
-  and ra_aexpr
-      (e : (neighborst * neighborst * tag) aexpr)
-      (overall_env : arg name_envt tag_envt)
-      (si0 : int) : arg name_envt tag_envt * int =
+  and ra_aexpr (e : (neighborst * tag) aexpr) (overall_env : arg name_envt tag_envt) (si0 : int) :
+      arg name_envt tag_envt * int =
     match e with
-    | ALet (_, assign_value, body, (free_var, _, let_tag)) ->
+    | ALet (_, assign_value, body, (free_var, let_tag)) ->
         let _, let_stack_spots =
           List.fold_right
             (fun variable (stack_index, old_stack_spots) ->
@@ -1354,7 +1350,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         let av_env, si1 = ra_cexpr assign_value let_env si0 in
         let si2 = si1 + 1 in
         ra_aexpr body av_env si2
-    | ALetRec ((_, assign_value) :: [], body, (free_var, _, let_rec_tag)) ->
+    | ALetRec ((_, assign_value) :: [], body, (free_var, let_rec_tag)) ->
         let _, let_rec_stack_spots =
           List.fold_right
             (fun variable (stack_index, old_stack_spots) ->
@@ -1368,7 +1364,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         let si2 = si1 + 1 in
         ra_aexpr body av_env si2
     | ALetRec (_, _, _) -> raise (InternalCompilerError "Mutual Recursion is not supported")
-    | ASeq (expr1, expr2, (free_var, _, seq_tag)) ->
+    | ASeq (expr1, expr2, (free_var, seq_tag)) ->
         let _, seq_stack_spots =
           List.fold_right
             (fun variable (stack_index, old_stack_spots) ->
@@ -1384,7 +1380,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
   in
   let new_prog = free_live_vars_cache prog in
   match new_prog with
-  | AProgram (main, (free_var, _, prog_tag)) ->
+  | AProgram (main, (free_var, prog_tag)) ->
       let _, main_var_stack_spots =
         List.fold_right
           (fun variable (stack_index, old_stack_spots) ->
@@ -1569,10 +1565,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let temp_name_end = sprintf "temp_%d_end" lambda_tag in
       let var_count = deepest_stack body lambda_env in
       let args_length = List.length args in
-      let free_variables_set, live_variables_set = free_and_live_vars (ACExpr e) in
-      let free_variables, live_variables =
-        (StringSet.elements free_variables_set, StringSet.elements live_variables_set)
-      in
+      let free_variables_set = free_vars (ACExpr e) in
+      let free_variables = StringSet.elements free_variables_set in
       (* TODO: use live_variables *)
       let num_free_vars = List.length free_variables in
       let heap_addition = Int64.of_int ((4 + num_free_vars) * word_size) in
