@@ -1221,10 +1221,15 @@ let live_vars (e : (freevars * tag) aexpr) (live_out_set : StringSet.t) : liveva
     | ALet (id, _, body, (free_vars, _)) ->
         StringSet.diff
           (StringSet.union free_vars (live_vars_aexpr body live_out_set))
-          (StringSet.of_list [id])
-    | ALetRec (_, body, (free_vars, _)) ->
-        StringSet.union free_vars (live_vars_aexpr body live_out_set)
-    (* TODO: is this correcT? *)
+          (StringSet.singleton id)
+    | ALetRec (bindings, body, (free_vars, _)) ->
+        (* to support self/mutual recursion, we need to add the ids 
+        of each lambda binding to the live var environment *)
+        let fun_names = StringSet.of_list (List.map (fun (name, _) -> name) bindings) in
+        let live_and_fun_names = StringSet.union fun_names live_out_set in
+        StringSet.diff
+          (StringSet.union free_vars (live_vars_aexpr body live_and_fun_names))
+          fun_names
     | ACExpr cexpr -> live_vars_cexpr cexpr live_out_set
   in
   live_vars_aexpr e live_out_set
