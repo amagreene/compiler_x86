@@ -1100,72 +1100,67 @@ let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
         let new_cond = immexpr_free_vars_cache cond bound_vars in
         let new_thn = aexpr_free_vars_cache thn bound_vars in
         let new_els = aexpr_free_vars_cache els bound_vars in
-        let free_set = free_vars (ACExpr e) in 
+        let free_set = free_vars (ACExpr e) in
         CIf (new_cond, new_thn, new_els, (free_set, tag))
     | CPrim1 (op, expr, tag) ->
         let new_expr = immexpr_free_vars_cache expr bound_vars in
-        let free_set = free_vars (ACExpr e) in 
+        let free_set = free_vars (ACExpr e) in
         CPrim1 (op, new_expr, (free_set, tag))
     | CPrim2 (op, expr1, expr2, tag) ->
         let new_expr1 = immexpr_free_vars_cache expr1 bound_vars in
         let new_expr2 = immexpr_free_vars_cache expr2 bound_vars in
-        let free_set = free_vars (ACExpr e) in 
+        let free_set = free_vars (ACExpr e) in
         CPrim2 (op, new_expr1, new_expr2, (free_set, tag))
     | CApp (func, args, call_type, tag) ->
         let new_func = immexpr_free_vars_cache func bound_vars in
         let new_args =
           List.fold_right
-            (fun arg (old_args) ->
+            (fun arg old_args ->
               let new_arg = immexpr_free_vars_cache arg bound_vars in
-              (new_arg :: old_args) )
-            args ([])
+              new_arg :: old_args )
+            args []
         in
-        let free_set = free_vars (ACExpr e) in 
+        let free_set = free_vars (ACExpr e) in
         CApp (new_func, new_args, call_type, (free_set, tag))
     | CImmExpr immexpr -> CImmExpr (immexpr_free_vars_cache immexpr bound_vars)
     | CTuple (items, tag) ->
         let new_items =
           List.fold_right
-            (fun item (old_items) ->
+            (fun item old_items ->
               let new_item = immexpr_free_vars_cache item bound_vars in
-              (new_item :: old_items) )
-            items ([])
+              new_item :: old_items )
+            items []
         in
-        let free_set = free_vars (ACExpr e) in 
+        let free_set = free_vars (ACExpr e) in
         CTuple (new_items, (free_set, tag))
     | CGetItem (tuple, index, tag) ->
         let new_tuple = immexpr_free_vars_cache tuple bound_vars in
         let new_index = immexpr_free_vars_cache index bound_vars in
-        let free_set = free_vars (ACExpr e) in 
+        let free_set = free_vars (ACExpr e) in
         CGetItem (new_tuple, new_index, (free_set, tag))
     | CSetItem (tuple, index, set_val, tag) ->
         let new_tuple = immexpr_free_vars_cache tuple bound_vars in
         let new_index = immexpr_free_vars_cache index bound_vars in
         let new_set_val = immexpr_free_vars_cache set_val bound_vars in
-        let free_set = free_vars (ACExpr e) in 
-        CSetItem
-          ( new_tuple,
-            new_index,
-            new_set_val,
-            (free_set, tag)
-          )
+        let free_set = free_vars (ACExpr e) in
+        CSetItem (new_tuple, new_index, new_set_val, (free_set, tag))
     | CLambda (args, body, tag) ->
         let new_bound_vars = StringSet.union (StringSet.of_list args) bound_vars in
         let new_body = aexpr_free_vars_cache body new_bound_vars in
-        let free_set = free_vars (ACExpr e) in 
+        let free_set = free_vars (ACExpr e) in
         CLambda (args, new_body, (free_set, tag))
   and aexpr_free_vars_cache (e : 'a aexpr) (bound_vars : StringSet.t) : (StringSet.t * tag) aexpr =
     match e with
     | ASeq (expr1, expr2, tag) ->
         let new_expr1 = cexpr_free_vars_cache expr1 bound_vars in
         let new_expr2 = aexpr_free_vars_cache expr2 bound_vars in
-        let free_set = free_vars e in 
+        let free_set = free_vars e in
         ASeq (new_expr1, new_expr2, (free_set, tag))
     | ALet (id, assign_val, body, tag) ->
         let new_assign_val = cexpr_free_vars_cache assign_val bound_vars in
         let new_seen_vars = StringSet.add id bound_vars in
         let new_body = aexpr_free_vars_cache body new_seen_vars in
-        let free_set = free_vars e in 
+        let free_set = free_vars e in
         ALet (id, new_assign_val, new_body, (free_set, tag))
     | ACExpr cexpr -> ACExpr (cexpr_free_vars_cache cexpr bound_vars)
     | ALetRec (bindings, body, tag) ->
@@ -1175,15 +1170,12 @@ let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
               let id, assign_value = binding in
               let seen_vars = StringSet.add id old_bound_vars in
               let new_assign_value = cexpr_free_vars_cache assign_value bound_vars in
-              let free_assign_value_set = free_vars (ACExpr assign_value) in
-              ( seen_vars,
-                StringSet.union free_assign_value_set old_free_vars,
-                (id, new_assign_value) :: old_bindings ) )
-            bindings (bound_vars, StringSet.empty, [])
+              (seen_vars, (id, new_assign_value) :: old_bindings) )
+            bindings (bound_vars, [])
         in
         let new_body = aexpr_free_vars_cache body new_seen_vars in
-        let free_body_set = free_vars body in
-        ALetRec (new_bindings, new_body, (StringSet.union free_var_bindings free_body_set, tag))
+        let free_set = free_vars e in
+        ALetRec (new_bindings, new_body, (free_set, tag))
   in
   match prog with
   | AProgram (main, tag) ->
@@ -1239,7 +1231,7 @@ let live_vars (e : (freevars * tag) aexpr) (live_out_set : StringSet.t) : liveva
 ;;
 
 let interfere (e : (freevars * tag) aexpr) : grapht =
-  let nodes_in_graph = live_vars e StringSet.empty in 
+  let nodes_in_graph = live_vars e StringSet.empty in
   make_interconnected_graph Graph.empty nodes_in_graph
 ;;
 
