@@ -928,6 +928,78 @@ let anf (p : tag program) : unit aprogram =
   helpP p
 ;;
 
+let rec update_env overall_env closure_tag append_value =
+  match overall_env with
+  | [] -> failwith "item not found"
+  | (y, v) :: xs ->
+      if y = closure_tag then
+        (y, v @ append_value) :: xs
+      else
+        (y, v) :: update_env xs closure_tag append_value
+;;
+
+(* Builds up an environment that maps each let-bound name to a stack index 
+(RegOffset(~-8 * stackIndex, RBP)).
+
+Since this environment-building step comes *after* renaming, this function relies on the 
+invariant that every name in the program appears bound exactly once, and therefore those 
+names can be used as keys in an environment without worry of shadowing errors.
+
+Furthermore, an invariant in our program is that the end address of the heap is always stored
+at [RSP + 0]. So the naive_stack_allocation for local bound values will start at [RSP + 8]
+
+We can assume that all arguments given to lambdas will be accessible starting from [RBP + 24]
+and increasing by 8 *)
+let naive_stack_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag_envt =
+  (* helper for composite expressions *)
+  let rec ns_cexpr
+      (e : tag cexpr)
+      (current_closure : tag)
+      (overall_env : arg name_envt tag_envt)
+      (si0 : int) : arg name_envt tag_envt * int =
+    match e with
+    | CIf (_, thn, els, _) ->
+        let thn_env, si1 = ns_aexpr thn current_closure overall_env si0 in
+        ns_aexpr els current_closure thn_env si1
+    | CLambda (args, body, lambda_tag) ->
+        let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
+        let lambda_env = [(lambda_tag, arg_env)] in
+        let new_env = overall_env @ lambda_env in
+        ns_aexpr body lambda_tag new_env si0
+    | _ -> (overall_env, si0)
+  (* helper for ANF expressions *)
+  and ns_aexpr
+      (e : tag aexpr)
+      (current_closure : tag)
+      (overall_env : arg name_envt tag_envt)
+      (si0 : int) : arg name_envt tag_envt * int =
+    match e with
+    | ALet (id, assign_value, body, _) ->
+        let av_env, si1 = ns_cexpr assign_value current_closure overall_env si0 in
+        let new_env_additions = [(id, RegOffset (si1 + 1, RSP))] in
+        let env_w_addition = update_env av_env current_closure new_env_additions in
+        let si2 = si1 + 1 in
+        ns_aexpr body current_closure env_w_addition si2
+    | ALetRec ((id, assign_value) :: [], body, _) ->
+        (* TODO: should we disallow letrecs with more than 1 binding? *)
+        let av_env, si1 = ns_cexpr assign_value current_closure overall_env si0 in
+        let new_env_additions = [(id, RegOffset (si1 + 1, RSP))] in
+        let env_w_addition = update_env av_env current_closure new_env_additions in
+        let si2 = si1 + 1 in
+        ns_aexpr body current_closure env_w_addition si2
+    | ALetRec (_, _, _) -> raise (InternalCompilerError "Mutual Recursion is not supported")
+    | ASeq (expr1, expr2, _) ->
+        let expr1_env, si1 = ns_cexpr expr1 current_closure overall_env si0 in
+        ns_aexpr expr2 current_closure expr1_env si1
+    | ACExpr cexpr -> ns_cexpr cexpr current_closure overall_env si0
+  in
+  match prog with
+  | AProgram (main, prog_tag) ->
+      let init_env = [(prog_tag, [])] in
+      let main_env, _si = ns_aexpr main prog_tag init_env 0 in
+      (prog, main_env)
+;;
+
 (* IMPLEMENT THIS FROM YOUR PREVIOUS ASSIGNMENT *)
 
 (* Finds the set of free variables and live variables in the given aexpr *)
@@ -1010,7 +1082,7 @@ let free_vars (e : 'a aexpr) : StringSet.t =
 ;;
 
 (* FREE VARIABLES --> First Set, LIVE VARIABLES --> Second set*)
-let free_live_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
+let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
   let rec immexpr_free_vars_cache (e : 'a immexpr) (bound_vars : StringSet.t) :
       (StringSet.t * tag) immexpr =
     match e with
@@ -1130,112 +1202,50 @@ let free_live_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
       AProgram (new_main, (free_main_var, tag))
 ;;
 
-let rec update_env overall_env closure_tag append_value =
-  match overall_env with
-  | [] -> failwith "item not found"
-  | (y, v) :: xs ->
-      if y = closure_tag then
-        (y, v @ append_value) :: xs
-      else
-        (y, v) :: update_env xs closure_tag append_value
-;;
-
-(* Builds up an environment that maps each let-bound name to a stack index 
-(RegOffset(~-8 * stackIndex, RBP)).
-
-Since this environment-building step comes *after* renaming, this function relies on the 
-invariant that every name in the program appears bound exactly once, and therefore those 
-names can be used as keys in an environment without worry of shadowing errors.
-
-Furthermore, an invariant in our program is that the end address of the heap is always stored
-at [RSP + 0]. So the naive_stack_allocation for local bound values will start at [RSP + 8]
-
-We can assume that all arguments given to lambdas will be accessible starting from [RBP + 24]
-and increasing by 8 *)
-let naive_stack_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag_envt =
-  (* helper for composite expressions *)
-  let rec ns_cexpr
-      (e : tag cexpr)
-      (current_closure : tag)
-      (overall_env : arg name_envt tag_envt)
-      (si0 : int) : arg name_envt tag_envt * int =
-    match e with
-    | CIf (_, thn, els, _) ->
-        let thn_env, si1 = ns_aexpr thn current_closure overall_env si0 in
-        ns_aexpr els current_closure thn_env si1
-    | CLambda (args, body, lambda_tag) ->
-        let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
-        let lambda_env = [(lambda_tag, arg_env)] in
-        let new_env = overall_env @ lambda_env in
-        ns_aexpr body lambda_tag new_env si0
-    | _ -> (overall_env, si0)
-  (* helper for ANF expressions *)
-  and ns_aexpr
-      (e : tag aexpr)
-      (current_closure : tag)
-      (overall_env : arg name_envt tag_envt)
-      (si0 : int) : arg name_envt tag_envt * int =
-    match e with
-    | ALet (id, assign_value, body, _) ->
-        let av_env, si1 = ns_cexpr assign_value current_closure overall_env si0 in
-        let new_env_additions = [(id, RegOffset (si1 + 1, RSP))] in
-        let env_w_addition = update_env av_env current_closure new_env_additions in
-        let si2 = si1 + 1 in
-        ns_aexpr body current_closure env_w_addition si2
-    | ALetRec ((id, assign_value) :: [], body, _) ->
-        (* TODO: should we disallow letrecs with more than 1 binding? *)
-        let av_env, si1 = ns_cexpr assign_value current_closure overall_env si0 in
-        let new_env_additions = [(id, RegOffset (si1 + 1, RSP))] in
-        let env_w_addition = update_env av_env current_closure new_env_additions in
-        let si2 = si1 + 1 in
-        ns_aexpr body current_closure env_w_addition si2
-    | ALetRec (_, _, _) -> raise (InternalCompilerError "Mutual Recursion is not supported")
-    | ASeq (expr1, expr2, _) ->
-        let expr1_env, si1 = ns_cexpr expr1 current_closure overall_env si0 in
-        ns_aexpr expr2 current_closure expr1_env si1
-    | ACExpr cexpr -> ns_cexpr cexpr current_closure overall_env si0
-  in
-  match prog with
-  | AProgram (main, prog_tag) ->
-      let init_env = [(prog_tag, [])] in
-      let main_env, _si = ns_aexpr main prog_tag init_env 0 in
-      (prog, main_env)
-;;
-
 (* IMPLEMENT THE BELOW *)
 
-let live_vars (e : (StringSet.t * tag) aexpr) : StringSet.t =
+type freevars = StringSet.t
+
+type livevars = StringSet.t
+
+let live_vars (e : (freevars * tag) aexpr) (live_out_set : StringSet.t) : livevars =
   (* helper for composite expressions *)
-  let rec live_vars_immexpr (e : (StringSet.t * tag) immexpr) : StringSet.t =
+  let rec live_vars_immexpr (e : (freevars * tag) immexpr) (live_out_set : StringSet.t) : livevars =
     match e with
     | ImmNum (_, (free_var, _))
      |ImmBool (_, (free_var, _))
      |ImmId (_, (free_var, _))
-     |ImmNil (free_var, _) -> free_var
-  and live_vars_cexpr (e : (StringSet.t * tag) cexpr) : StringSet.t =
+     |ImmNil (free_var, _) -> StringSet.union free_var live_out_set
+  and live_vars_cexpr (e : (StringSet.t * tag) cexpr) (live_out_set : StringSet.t) : livevars =
     match e with
     | CIf (cond, thn, els, _) ->
-        StringSet.union (live_vars_immexpr cond)
-          (StringSet.union (live_vars_aexpr thn) (live_vars_aexpr els))
-    | CLambda (_, _, (free_vars, _)) -> free_vars
-    | CPrim1 (_, _, (free_vars, _)) -> free_vars
-    | CPrim2 (_, _, _, (free_vars, _)) -> free_vars
-    | CApp (_, _, _, (free_vars, _)) -> free_vars
-    | CImmExpr immexpr -> live_vars_immexpr immexpr
-    | CTuple (_, (free_vars, _)) -> free_vars
-    | CGetItem (_, _, (free_vars, _)) -> free_vars
-    | CSetItem (_, _, _, (free_vars, _)) -> free_vars
+        StringSet.union
+          (live_vars_immexpr cond live_out_set)
+          (StringSet.union (live_vars_aexpr thn live_out_set) (live_vars_aexpr els live_out_set))
+    | CLambda (_, _, (free_var, _)) -> StringSet.union free_var live_out_set
+    | CPrim1 (_, _, (free_var, _)) -> StringSet.union free_var live_out_set
+    | CPrim2 (_, _, _, (free_var, _)) -> StringSet.union free_var live_out_set
+    | CApp (_, _, _, (free_var, _)) -> StringSet.union free_var live_out_set
+    | CImmExpr immexpr -> live_vars_immexpr immexpr live_out_set
+    | CTuple (_, (free_var, _)) -> StringSet.union free_var live_out_set
+    | CGetItem (_, _, (free_var, _)) -> StringSet.union free_var live_out_set
+    | CSetItem (_, _, _, (free_var, _)) -> StringSet.union free_var live_out_set
   (* helper for ANF expressions *)
-  and live_vars_aexpr (e : (StringSet.t * tag) aexpr) : StringSet.t =
+  and live_vars_aexpr (e : (freevars * tag) aexpr) (live_out_set : StringSet.t) : livevars =
     match e with
-    | ASeq (expr1, expr2, _) -> StringSet.union (live_vars_cexpr expr1) (live_vars_aexpr expr2)
+    | ASeq (expr1, expr2, _) ->
+        let new_live_out_set = live_vars_aexpr expr2 live_out_set in
+        live_vars_cexpr expr1 new_live_out_set
     | ALet (id, _, body, (free_vars, _)) ->
-        StringSet.diff (StringSet.union free_vars (live_vars_aexpr body)) (StringSet.of_list [id])
-    | ALetRec (_, body, (free_vars, _)) -> StringSet.union free_vars (live_vars_aexpr body)
+        StringSet.diff
+          (StringSet.union free_vars (live_vars_aexpr body live_out_set))
+          (StringSet.of_list [id])
+    | ALetRec (_, body, (free_vars, _)) ->
+        StringSet.union free_vars (live_vars_aexpr body live_out_set)
     (* TODO: is this correcT? *)
-    | ACExpr cexpr -> live_vars_cexpr cexpr
+    | ACExpr cexpr -> live_vars_cexpr cexpr live_out_set
   in
-  live_vars_aexpr e
+  live_vars_aexpr e live_out_set
 ;;
 
 let interfere (e : (StringSet.t * StringSet.t * tag) aexpr) : grapht =
@@ -1412,7 +1422,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         ra_aexpr expr2 expr1_env si1
     | ACExpr cexpr -> ra_cexpr cexpr overall_env si0
   in
-  let new_prog = free_live_vars_cache prog in
+  let new_prog = live_vars_cache prog in
   match new_prog with
   | AProgram (main, (free_var, prog_tag)) ->
       let _, main_var_stack_spots =
