@@ -45,3 +45,101 @@ let interfere (e : (StringSet.t * StringSet.t * tag) aexpr) : grapht =
   in
   interfere_aexpr e
 ;;
+
+
+
+
+
+
+
+let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag_envt =
+
+(* 
+1. Call free_vars_cache on prog 
+2. For each expression, call interfere, then call color_graph. 
+3. Append 
+*)
+
+  (* helper for composite expressions *)
+  let rec ra_cexpr (e : (neighborst * tag) cexpr) (overall_env : arg name_envt tag_envt)
+      : arg name_envt tag_envt =
+    match e with
+    | CIf (_, thn, els, (free_var, if_tag)) ->
+        let _, if_stack_spots =
+          List.fold_right
+            (fun variable (stack_index, old_stack_spots) ->
+              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
+              let new_stack_index = stack_index + 1 in
+              (new_stack_index, new_stack_spot :: old_stack_spots) )
+            (StringSet.elements free_var) (0, [])
+        in
+        let if_env = (if_tag, if_stack_spots) :: overall_env in
+        let thn_env = ra_aexpr thn if_env in
+        ra_aexpr els thn_env
+    | CLambda (args, body, (free_var, lambda_tag)) ->
+        let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
+        let _, lambda_stack_spots =
+          List.fold_right
+            (fun variable (stack_index, old_stack_spots) ->
+              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
+              let new_stack_index = stack_index + 1 in
+              (new_stack_index, new_stack_spot :: old_stack_spots) )
+            (StringSet.elements free_var) (0, [])
+        in
+        let lambda_env = (lambda_tag, arg_env @ lambda_stack_spots) :: overall_env in
+        ra_aexpr body lambda_env
+    | _ -> (overall_env)
+  (* helper for ANF expressions *)
+  and ra_aexpr (e : (freevars * tag) aexpr) (overall_env : arg name_envt tag_envt) :
+      arg name_envt tag_envt =
+    match e with
+    | ALet (_, assign_value, body, (free_var, let_tag)) ->
+        let _, let_stack_spots =
+          List.fold_right
+            (fun variable (stack_index, old_stack_spots) ->
+              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
+              let new_stack_index = stack_index + 1 in
+              (new_stack_index, new_stack_spot :: old_stack_spots) )
+            (StringSet.elements free_var) (0, [])
+        in
+        let let_env = (let_tag, let_stack_spots) :: overall_env in
+        let av_env = ra_cexpr assign_value let_env in
+        ra_aexpr body av_env
+    | ALetRec ((_, assign_value) :: [], body, (free_var, let_rec_tag)) ->
+        let _, let_rec_stack_spots =
+          List.fold_right
+            (fun variable (stack_index, old_stack_spots) ->
+              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
+              let new_stack_index = stack_index + 1 in
+              (new_stack_index, new_stack_spot :: old_stack_spots) )
+            (StringSet.elements free_var) (0, [])
+        in
+        let let_rec_env = (let_rec_tag, let_rec_stack_spots) :: overall_env in
+        let av_env = ra_cexpr assign_value let_rec_env in
+        ra_aexpr body av_env
+    | ALetRec (_, _, _) -> raise (InternalCompilerError "Mutual Recursion is not supported")
+    | ASeq (expr1, expr2, (free_var, seq_tag)) ->
+        let _, seq_stack_spots =
+          List.fold_right
+            (fun variable (stack_index, old_stack_spots) ->
+              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
+              let new_stack_index = stack_index + 1 in
+              (new_stack_index, new_stack_spot :: old_stack_spots) )
+            (StringSet.elements free_var) (0, [])
+        in
+        let seq_env = (seq_tag, seq_stack_spots) :: overall_env in
+        let expr1_env = ra_cexpr expr1 seq_env in
+        ra_aexpr expr2 expr1_env
+    | ACExpr cexpr -> ra_cexpr cexpr overall_env
+  in
+  let new_prog = free_vars_cache prog in
+  match new_prog with
+  (* should we use free_var somehow? *)
+  | AProgram (main, (free_var, prog_tag)) ->
+      let _, main_graph = interfere main in 
+      (* Should we do inital fun environment here? *)
+      let main_reg_alloc = color_graph main_graph [] in 
+      let overall_prog_env = (prog_tag, main_reg_alloc) in
+      let main_env = ra_aexpr main [] in
+      (prog, overall_prog_env :: main_env)
+;;

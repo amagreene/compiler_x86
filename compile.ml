@@ -1200,9 +1200,9 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         let els_live_out, els_graph = interfere_aexpr els live_out current_graph in
         let thn_live_out, thn_graph = interfere_aexpr thn live_out els_graph in
         interfere_immexpr cond (StringSet.union els_live_out thn_live_out) thn_graph
-    | CLambda (args, body, (fv, _)) -> 
-      let arg_graph = make_interconnected_graph current_graph (StringSet.of_list args) in
-      interfere_aexpr body arg_graph
+    | CLambda (args, body, (fv, _)) -> failwith "TODO"
+      (* let arg_graph = make_interconnected_graph current_graph (StringSet.of_list args) in
+      interfere_aexpr body arg_graph *)
     | CPrim1 (_, _, (fv, _))
      |CPrim2 (_, _, _, (fv, _))
      |CApp (_, _, _, (fv, _))
@@ -1313,94 +1313,60 @@ let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
 ;;
 
 let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag_envt =
+
+(* 
+1. Call free_vars_cache on prog 
+2. For each expression, call interfere, then call color_graph. 
+3. Append 
+*)
+
   (* helper for composite expressions *)
-  let rec ra_cexpr (e : (neighborst * tag) cexpr) (overall_env : arg name_envt tag_envt) (si0 : int)
-      : arg name_envt tag_envt * int =
+  let rec ra_cexpr (e : (neighborst * tag) cexpr) (overall_env : arg name_envt tag_envt) : arg name_envt tag_envt =
+    (* let rec ns_cexpr
+      (e : tag cexpr)
+      (current_closure : tag)
+      (overall_env : arg name_envt tag_envt) : arg name_envt tag_envt =
     match e with
-    | CIf (_, thn, els, (free_var, if_tag)) ->
-        let _, if_stack_spots =
-          List.fold_right
-            (fun variable (stack_index, old_stack_spots) ->
-              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
-              let new_stack_index = stack_index + 1 in
-              (new_stack_index, new_stack_spot :: old_stack_spots) )
-            (StringSet.elements free_var) (si0, [])
-        in
-        let if_env = (if_tag, if_stack_spots) :: overall_env in
-        let thn_env, si1 = ra_aexpr thn if_env si0 in
-        ra_aexpr els thn_env si1
-    | CLambda (args, body, (free_var, lambda_tag)) ->
+    | CIf (_, thn, els, _) ->
+        let thn_env, si1 = ns_aexpr thn current_closure overall_env si0 in
+        ns_aexpr els current_closure thn_env si1
+    | CLambda (args, body, lambda_tag) ->
         let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
-        let _, lambda_stack_spots =
-          List.fold_right
-            (fun variable (stack_index, old_stack_spots) ->
-              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
-              let new_stack_index = stack_index + 1 in
-              (new_stack_index, new_stack_spot :: old_stack_spots) )
-            (StringSet.elements free_var) (si0, [])
-        in
-        let lambda_env = (lambda_tag, arg_env @ lambda_stack_spots) :: overall_env in
-        ra_aexpr body lambda_env si0
-    | _ -> (overall_env, si0)
+        let lambda_env = [(lambda_tag, arg_env)] in
+        let new_env = overall_env @ lambda_env in
+        ns_aexpr body lambda_tag new_env si0
+    | _ -> (overall_env, si0) *)
   (* helper for ANF expressions *)
-  and ra_aexpr (e : (neighborst * tag) aexpr) (overall_env : arg name_envt tag_envt) (si0 : int) :
-      arg name_envt tag_envt * int =
-    match e with
-    | ALet (_, assign_value, body, (free_var, let_tag)) ->
-        let _, let_stack_spots =
-          List.fold_right
-            (fun variable (stack_index, old_stack_spots) ->
-              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
-              let new_stack_index = stack_index + 1 in
-              (new_stack_index, new_stack_spot :: old_stack_spots) )
-            (StringSet.elements free_var) (si0, [])
-        in
-        let let_env = (let_tag, let_stack_spots) :: overall_env in
-        let av_env, si1 = ra_cexpr assign_value let_env si0 in
+  let rec ns_aexpr
+      (e : (freevars * tag) aexpr)
+      (current_closure : tag)
+      (overall_env : arg name_envt tag_envt) : arg name_envt tag_envt =
+    (match e with
+    | ALet (id, assign_value, body, _) -> failwith "Todo"
+        (* let av_env = ns_cexpr assign_value current_closure overall_env in
+        let new_env_additions = [(id, RegOffset (si1 + 1, RSP))] in
+        let env_w_addition = update_env av_env current_closure new_env_additions in
+        let si2 = si1 + 1 in *)
+        ns_aexpr body current_closure env_w_addition si2
+    | ALetRec ((id, assign_value) :: [], body, _) -> failwith "Todo"
+        (* TODO: should we disallow letrecs with more than 1 binding? *)
+        (* let av_env, si1 = ns_cexpr assign_value current_closure overall_env in
+        let new_env_additions = [(id, RegOffset (si1 + 1, RSP))] in
+        let env_w_addition = update_env av_env current_closure new_env_additions in
         let si2 = si1 + 1 in
-        ra_aexpr body av_env si2
-    | ALetRec ((_, assign_value) :: [], body, (free_var, let_rec_tag)) ->
-        let _, let_rec_stack_spots =
-          List.fold_right
-            (fun variable (stack_index, old_stack_spots) ->
-              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
-              let new_stack_index = stack_index + 1 in
-              (new_stack_index, new_stack_spot :: old_stack_spots) )
-            (StringSet.elements free_var) (si0, [])
-        in
-        let let_rec_env = (let_rec_tag, let_rec_stack_spots) :: overall_env in
-        let av_env, si1 = ra_cexpr assign_value let_rec_env si0 in
-        let si2 = si1 + 1 in
-        ra_aexpr body av_env si2
+        ns_aexpr body current_closure env_w_addition *)
     | ALetRec (_, _, _) -> raise (InternalCompilerError "Mutual Recursion is not supported")
-    | ASeq (expr1, expr2, (free_var, seq_tag)) ->
-        let _, seq_stack_spots =
-          List.fold_right
-            (fun variable (stack_index, old_stack_spots) ->
-              let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
-              let new_stack_index = stack_index + 1 in
-              (new_stack_index, new_stack_spot :: old_stack_spots) )
-            (StringSet.elements free_var) (si0, [])
-        in
-        let seq_env = (seq_tag, seq_stack_spots) :: overall_env in
-        let expr1_env, si1 = ra_cexpr expr1 seq_env si0 in
-        ra_aexpr expr2 expr1_env si1
-    | ACExpr cexpr -> ra_cexpr cexpr overall_env si0
-  in
-  let new_prog = free_vars_cache prog in
-  match new_prog with
-  | AProgram (main, (free_var, prog_tag)) ->
-      let _, main_var_stack_spots =
-        List.fold_right
-          (fun variable (stack_index, old_stack_spots) ->
-            let new_stack_spot = (variable, RegOffset (stack_index + 1, RSP)) in
-            let new_stack_index = stack_index + 1 in
-            (new_stack_index, new_stack_spot :: old_stack_spots) )
-          (StringSet.elements free_var) (0, [])
-      in
-      let overall_prog_env = (prog_tag, main_var_stack_spots) in
-      let main_env, _si = ra_aexpr main [] 0 in
-      (prog, overall_prog_env :: main_env)
+    | ASeq (expr1, expr2, _) -> failwith "todo"
+        (* let expr1_env, si1 = ns_cexpr expr1 current_closure overall_env in
+        ns_aexpr expr2 current_closure expr1_env *)
+    | ACExpr cexpr -> ns_cexpr cexpr current_closure overall_env)
+  in 
+  match prog with
+  | AProgram (main, prog_tag) ->
+      let new_prog = free_vars_cache prog in 
+      let init_env = [(prog_tag, [])] in
+      let main_env = ns_aexpr main prog_tag init_env in 
+      (prog, main_env)
 ;;
 
 let count_vars e =
