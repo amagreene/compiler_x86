@@ -1612,9 +1612,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                let arg_mov_value = find current_env arg in
                let reg15_offset = 3 + i in
                match arg_mov_value with
-               | Reg heap_reg ->
+               | Reg register ->
                    [ ILineComment (sprintf "moving in closure as var: %s" arg);
-                     IMov (Reg RAX, Reg heap_reg);
+                     IMov (Reg RAX, Reg register);
                      IAdd (Reg RAX, Const closure_tag);
                      IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ]
                | _ ->

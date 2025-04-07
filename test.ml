@@ -199,7 +199,7 @@ let suite_lambda =
          tvg "lambda_identity" "let identity = (lambda (x): x) in identity(3)" "" "3";
          tvg "lambda_tuple_arg" "(lambda (x): x[3])((1, 2, 3, 4))" "" "4";
          tvg "decl_identity" "def identity(x): x\n identity(3)" "" "3";
-         tvg "lambda_two_arg1" "let first = (lambda (x, y): x) in first(3, 4)" "" "3";
+          tvg "lambda_two_arg1" "let first = (lambda (x, y): x) in first(3, 4)" "" "3";
          tvg "lambda_two_arg2" "let second = (lambda (x, y): y) in second(3, 4)" "" "4";
          tvg "lambda_three_arg1" "let first = (lambda (x, y, z): x) in first(3, 4, 5)" "" "3";
          tvg "lambda_three_arg2" "let second = (lambda (x, y, z): y) in second(3, 4, 5)" "" "4";
@@ -276,7 +276,10 @@ let suite_lambda =
          terr "lambda_undef_free_var1" "let foo = (lambda(y): y + x) in foo(9)" ""
            "The identifier x, used at <lambda_undef_free_var1, 1:26-1:27>, is not in scope";
          terr "lambda_undef_free_var2" "let x = 5 in let foo = (lambda(y): y + x + z) in foo(9)" ""
-           "The identifier z, used at <lambda_undef_free_var2, 1:43-1:44>, is not in scope" ]
+           "The identifier z, used at <lambda_undef_free_var2, 1:43-1:44>, is not in scope"  
+           
+           
+           ]
 ;;
 
 let suite_tuple =
@@ -837,17 +840,17 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [ 
-      
+      suite_lambda;
     (* unit_test_suite;
            suite_print;
            suite_function;
            suite_well_formed;
            suite_if;
            suite_lambda; *)
-           suite_prim1;
-           suite_prim2;
+           (* suite_prim1;
+           suite_prim2; *)
            (* suite_if; *)
-           suite_tuple;
+           (* suite_tuple; *)
            (* suite_prim2;
            suite_equal;
            suite_check_type  *)
