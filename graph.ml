@@ -39,14 +39,6 @@ let rec add_edges (graph : grapht) (key : string) (new_edges : string list) : gr
       add_edges new_graph key xs
 ;;
 
-let rec make_interconnected_graph (graph : grapht) (nodes : StringSet.t) : grapht = 
-  let node_list = StringSet.elements nodes in 
-  match node_list with 
-  | [] -> graph
-  | x :: xs -> 
-    let rest_nodes = StringSet.diff nodes (StringSet.of_list [x]) in 
-    let new_graph = add_edges graph x (StringSet.elements rest_nodes) in
-    make_interconnected_graph new_graph (StringSet.of_list xs) 
 
 
 let remove_node (g: grapht) (n : string) : grapht = 
@@ -73,3 +65,18 @@ let string_of_graph (g : grapht) : string =
   ExtString.String.join "\n"
     (List.map (fun k -> sprintf "%s: %s" k (string_of_neighbors k)) (get_vertices g))
 ;;
+
+let rec make_interconnected_graph (graph : grapht) (nodes : StringSet.t) : grapht = 
+  Printf.printf "printing nodes: "; 
+  (StringSet.iter print_endline nodes);
+  let node_list = StringSet.elements nodes in 
+  match node_list with 
+  | [] -> 
+    Printf.printf "Interconnected graph: %s\n" (string_of_graph graph);
+    graph
+  | x :: xs -> 
+    let rest_nodes = StringSet.remove x nodes in 
+    let graph_with_node = add_node graph x in 
+    let new_graph = add_edges graph_with_node x (StringSet.elements rest_nodes) in
+    Printf.printf "new graph before recursion: %s\n" (string_of_graph new_graph);
+    make_interconnected_graph new_graph (StringSet.of_list xs) 
