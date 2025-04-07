@@ -840,8 +840,14 @@ input_file_test_suite ()
 *)
 
 let temp_suite = "temp_suite" >::: [
+  t "let_two_lambdas1" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" "" "5";
 
-  t "let_two_lambdas" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" "" "5";
+
+  t "let_two_lambdas2" "let z = 3, foo = 
+    (lambda (x, y): 
+        (lambda (a): a + z)(x)
+    ) in 
+     foo(2, 4)" "" "5";
 ]
 
 let () =
