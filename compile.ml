@@ -811,7 +811,7 @@ let anf (p : tag program) : unit aprogram =
                       (string_of_bind bind) ) )
         in
         let names, new_binds_setup = List.split (List.map processBind binds) in
-        let new_binds, new_setup = List.split new_binds_setup in
+        let new_binds, _ = List.split new_binds_setup in
         let body_ans, body_setup = helpC body in
         (body_ans, BLetRec (List.combine names new_binds) :: body_setup)
     | ELambda (args, body, _) ->
@@ -1235,7 +1235,7 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         let els_live_out, els_graph = interfere_aexpr els live_out current_graph in
         let thn_live_out, thn_graph = interfere_aexpr thn live_out els_graph in
         interfere_immexpr cond (StringSet.union els_live_out thn_live_out) thn_graph
-    | CLambda (args, body, (fv, _)) ->
+    | CLambda (args, body, (_, _)) ->
         (* We want the arguments to remain being accessed from RBP *)
         let live_in_body = StringSet.union live_out (StringSet.of_list args) in
         interfere_aexpr body live_in_body current_graph
@@ -1598,7 +1598,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let lambda_env = find overall_env lambda_tag in
       let temp_name_start = sprintf "temp_%d" lambda_tag in
       let temp_name_end = sprintf "temp_%d_end" lambda_tag in
-      let end_tagging = sprintf "temp_%d_tagging" lambda_tag in 
       let var_count = deepest_stack body lambda_env in
       let args_length = List.length args in
       let free_variables_set = free_vars (ACExpr e) in
@@ -1616,21 +1615,14 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         List.concat
           (List.mapi
              (fun i arg ->
-               let new_label =  sprintf "%s_%d" end_tagging i in
                let arg_mov_value = find current_env arg in
                let reg15_offset = 3 + i in
                match arg_mov_value with
-               | Reg register ->
+               | Reg R15 ->
                   [ ILineComment (sprintf "moving in closure as var: %s" arg);
-                    IMov (Reg RAX, Reg register);
-                    IMov (Reg scratch_reg, Reg register);
-                    IAnd (Reg scratch_reg, HexConst closure_tag_mask);
-                    ICmp (Reg scratch_reg, HexConst closure_tag);
-                    IJe (Label new_label);
+                    IMov (Reg RAX, Reg R15);
                     IAdd (Reg RAX, Const 5L);
-                    ILabel new_label;
-                    IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX);
-                    ]
+                    IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX);]
                | _ ->
                    [ ILineComment (sprintf "moving: %s into closure" arg);
                      IMov (Sized (QWORD_PTR, Reg RAX), arg_mov_value);
@@ -1995,7 +1987,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         (InternalCompilerError
            (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
-  | CTuple (tuple_values, t_tag) ->
+  | CTuple (tuple_values, _) ->
       let og_tuple_size = List.length tuple_values in
       let mov_r15_val = og_tuple_size + 1 in
       let padding =

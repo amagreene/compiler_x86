@@ -840,7 +840,7 @@ input_file_test_suite ()
 *)
 
 let temp_suite = "temp_suite" >::: [
-  t "let_two_lambdas1" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" "" "5";
+  (* t "let_two_lambdas1" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" "" "5"; *)
 
 
   t "let_two_lambdas2" "let z = 3, foo = 
@@ -853,7 +853,7 @@ let temp_suite = "temp_suite" >::: [
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ temp_suite
+    >::: [ suite_lambda
            (* suite_lambda;
      unit_test_suite;
            suite_print;

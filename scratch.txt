@@ -14,16 +14,12 @@ align 16
 ?our_code_starts_here:
   push RBP
   mov RBP, RSP
-  sub RSP, 64
+  sub RSP, 32
   ;; cleaning up stack!!!
   mov QWORD [RSP+0], 51996
   mov QWORD [RSP+8], 51996
   mov QWORD [RSP+16], 51996
   mov QWORD [RSP+24], 51996
-  mov QWORD [RSP+32], 51996
-  mov QWORD [RSP+40], 51996
-  mov QWORD [RSP+48], 51996
-  mov QWORD [RSP+56], 51996
   ;; putting address of heap end at top of stack (RSP + 0)
   mov R11, RSI
   imul R11, 8
@@ -93,7 +89,7 @@ temp_22_tagging_0:
   mov RAX, R15
   add RAX, 5
   add R15, 48
-  mov [RSP+8], RAX
+  mov [RSP+16], RAX
   ;; making lambda for input_14
   jmp near temp_19_end
 align 16
@@ -150,9 +146,9 @@ temp_19_tagging_0:
   mov RAX, R15
   add RAX, 5
   add R15, 32
-  mov [RSP+16], RAX
+  mov [RSP+8], RAX
   mov RAX, 6
-  mov [RSP+24], RAX
+  mov R12, RAX
   jmp near temp_9_end
 align 16
 temp_9:
@@ -167,15 +163,11 @@ temp_9:
   ;; moving variable: z_20
   mov RAX, [R11+24]
   mov [RBP-8], RAX
-  sub RSP, 48
+  sub RSP, 16
   ;; Cleaning stack
   ;; cleaning up stack!!!
   mov QWORD [RSP+0], 51996
   mov QWORD [RSP+8], 51996
-  mov QWORD [RSP+16], 51996
-  mov QWORD [RSP+24], 51996
-  mov QWORD [RSP+32], 51996
-  mov QWORD [RSP+40], 51996
   ;; Adding address of the end of the heap to the top of stack
   mov QWORD [RSP+0], RDI
   ;; starting function execution
@@ -252,10 +244,10 @@ temp_14_end:
   mov RAX, R15
   add RAX, 5
   add R15, 48
-  mov [RSP+32], RAX
+  mov R12, RAX
   ;; checking that lam_30 is actually a function
-  mov RSI, [RSP+32]
-  mov RAX, [RSP+32]
+  mov RSI, R12
+  mov RAX, R12
   mov R11, RAX
   and R11, 0x7
   cmp R11, 0x5
@@ -272,7 +264,7 @@ temp_14_end:
   mov R11, [RBP+24]
   push R11
   ;; moving the compiled_lambda
-  mov R11, [RSP+40]
+  mov R11, R12
   push R11
   call [RAX+8]
   add RSP, 16
@@ -294,17 +286,24 @@ temp_9_end:
   lea R11, [rel temp_9]
   mov QWORD [R15+8], R11
   mov QWORD [R15+16], 2
-  ;; moving: z_20 into closure
-  mov QWORD RAX, [RSP+24]
+  ;; moving in closure as var: z_20
+  mov RAX, R12
+  mov R11, R12
+  and R11, 0x7
+  cmp R11, 0x5
+  je near temp_9_tagging_0
+  add RAX, 5
+align 16
+temp_9_tagging_0:
   mov QWORD [R15+24], RAX
   ;; create closure
   mov RAX, R15
   add RAX, 5
   add R15, 48
-  mov [RSP+40], RAX
+  mov R13, RAX
   ;; checking that foo_24 is actually a function
-  mov RSI, [RSP+40]
-  mov RAX, [RSP+40]
+  mov RSI, R13
+  mov RAX, R13
   mov R11, RAX
   and R11, 0x7
   cmp R11, 0x5
@@ -326,7 +325,7 @@ temp_9_end:
   mov R11, 4
   push R11
   ;; moving the compiled_lambda
-  mov R11, [RSP+64]
+  mov R11, R13
   push R11
   call [RAX+8]
   add RSP, 32
