@@ -1684,7 +1684,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       @ [ISub (Reg RSP, Const stack_size); ILineComment "Cleaning stack"]
       @ clean_stack_func stack_size_in_words
       @ [ ILineComment "Adding address of the end of the heap to the top of stack";
-          IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Const 16L);
+          IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Reg RDI);
           (* move end of heap pointer to beginning of stack *)
           ILineComment "starting function execution" ]
       @ compile_aexpr body overall_env valid_env (List.length args) false
@@ -2025,7 +2025,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ILineComment "checking for out of memory";
           IMov (Reg R11, Const (Int64.of_int total_moving));
           IAdd (Reg R11, Reg heap_reg);
-          IMov (Reg R10, RelLabel heap_end_label);
+          IMov (Reg R10, RegOffset (0, RSP));
           ICmp (Reg R11, Reg R10);
           IMov (Reg RSI, Const (Int64.of_int (mov_r15_val * 2)));
           IJg (Label err_out_of_memory) ]
