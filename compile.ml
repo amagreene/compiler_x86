@@ -170,9 +170,7 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = []
-
-(* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
+let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
 
@@ -1238,9 +1236,9 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         let thn_live_out, thn_graph = interfere_aexpr thn live_out els_graph in
         interfere_immexpr cond (StringSet.union els_live_out thn_live_out) thn_graph
     | CLambda (args, body, (fv, _)) ->
-        failwith "TODO"
-        (* let arg_graph = make_interconnected_graph current_graph (StringSet.of_list args) in
-      interfere_aexpr body arg_graph *)
+        (* We want the arguments to remain being accessed from RBP *)
+        let live_in_body = StringSet.union live_out (StringSet.of_list args) in
+        interfere_aexpr body live_in_body current_graph
     | CPrim1 (_, _, (fv, _))
      |CPrim2 (_, _, _, (fv, _))
      |CApp (_, _, _, (fv, _))
@@ -1293,7 +1291,7 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
               interfere_cexpr assign_val live_out bind_graph )
             (body_live_out, body_graph) bindings
         in
-        failwith "todo"
+        (assign_live_out, assign_graph)
         (* in
         let body_live_out = (StringSet.diff assign_live_out fun_names, assign_graph) in
         let assign_live_out, assign_graph = interfere_cexpr assign_val body_live_out body_graph
