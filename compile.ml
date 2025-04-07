@@ -1495,7 +1495,7 @@ and reserve size tag =
   [ ILineComment "ABOUT TO GARBAGE COLLECT";
     IInstrComment
       (* in our implementation, end of heap is stored at the end *)
-      (IMov (Reg RAX, RelLabel heap_end_label), sprintf "Reserving %d words" (size / word_size));
+      (IMov (Reg RAX, RegOffset (0, RSP)), sprintf "Reserving %d words" (size / word_size));
     IMov (Reg scratch_reg, Const (Int64.of_int size));
     IAdd (Reg scratch_reg, Reg heap_reg);
     ICmp (Reg scratch_reg, Reg RAX);
@@ -1511,8 +1511,8 @@ and reserve size tag =
   @ [ IInstrComment
         ( IMov (Reg heap_reg, Reg RAX),
           "assume gc success if returning here, so RAX holds the new heap_reg value" );
-      IMov (Reg scratch_reg, RelLabel heap_end_label);
-      IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Const 16L);
+      (* IMov (Reg scratch_reg, RegOffset (0, RSP)); *)
+      IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), RelLabel heap_end_label);
       ILabel ok ]
 
 (* IMPLEMENT THIS FROM YOUR PREVIOUS ASSIGNMENT *)
@@ -1605,7 +1605,13 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let free_variables = StringSet.elements free_variables_set in
       (* TODO: use live_variables *)
       let num_free_vars = List.length free_variables in
-      let heap_addition = Int64.of_int ((4 + num_free_vars) * word_size) in
+      let padding =
+        if num_free_vars mod 2 = 1 then
+          1
+        else
+          0
+      in
+      let heap_addition = Int64.of_int ((4 + num_free_vars + padding) * word_size) in
       let move_args_into_closure_instr =
         List.concat
           (List.mapi
@@ -1688,9 +1694,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       @ [ ILineComment "checking for out of memory before creating closure";
           IMov (Reg R11, Const heap_addition);
           IAdd (Reg R11, Reg heap_reg);
-          IMov (Reg R10, RelLabel heap_end_label);
+          IMov (Reg R10, RegOffset (0, RSP));
           ICmp (Reg R11, Reg R10);
-          IJge (Label err_out_of_memory);
+          IMov (Reg RSI, Const 5000000000L);
+          IJg (Label err_out_of_memory);
           ILineComment "filling in closure info";
           (* The number of args that a lambda takes in will be stored a a SNAKEVAL, 
                not as its actual value. This avoids these values being confused as pointers 
@@ -1806,7 +1813,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IAdd (Reg scratch_reg, Const 16L);
             IMov (Reg RDX, Reg scratch_reg);
             IMov (Reg RCX, Const 0L);
-            IMov (Reg scratch_reg, RelLabel heap_end_label);
+            IMov (Reg scratch_reg, RegOffset (0, RSP));
             ICall (Label "print_stack") ] )
   | CPrim2 (op, expr1, expr2, tag) -> (
       let type_error_msg =
@@ -1962,7 +1969,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         IMov (Reg RSI, arg_length);
         IJne (Label err_call_arity);
         ILineComment "moving heap_end_addr to rdi";
-        IMov (Reg RDI, RelLabel heap_end_label);
+        IMov (Reg RDI, RegOffset (0, RSP));
         ILineComment "making function call" ]
       @ buffer_arg @ actual_moving_args
       @ [ ILineComment "moving the compiled_lambda";
@@ -2021,7 +2028,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IMov (Reg R10, RelLabel heap_end_label);
           ICmp (Reg R11, Reg R10);
           IMov (Reg RSI, Const (Int64.of_int (mov_r15_val * 2)));
-          IJge (Label err_out_of_memory) ]
+          IJg (Label err_out_of_memory) ]
       in
       let postlude =
         [ IMov (Reg RAX, Reg heap_reg);
@@ -2307,7 +2314,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
           IMov (Reg scratch_reg, Reg RSI);
           IMul (Reg scratch_reg, Const 8L);
           IAdd (Reg scratch_reg, Reg RDI);
-          IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Const 2L) ]
+          IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Reg scratch_reg) ]
       in
       let main = prologue @ set_stack_bottom @ heap_start @ comp_main @ epilogue in
       sprintf "%s%s%s\n" prelude (to_asm main) suffix
