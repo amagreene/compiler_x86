@@ -84,7 +84,7 @@ temp_17_end:
   mov RAX, R15
   add RAX, 5
   add R15, 48
-  mov [RSP+8], RAX
+  mov [RSP+24], RAX
   ;; making lambda for input_14
   jmp near temp_14_end
 align 16
@@ -134,7 +134,7 @@ temp_14_end:
   mov RAX, R15
   add RAX, 5
   add R15, 32
-  mov [RSP+16], RAX
+  mov R14, RAX
   ;; making lambda for foo_20
   jmp near temp_12_end
 align 16
@@ -176,7 +176,7 @@ temp_12_end:
   mov RAX, R15
   add RAX, 5
   add R15, 48
-  mov [RSP+24], RAX
+  mov RBX, RAX
   ;; making lambda for bar_26
   jmp near temp_8_end
 align 16
@@ -240,8 +240,9 @@ temp_8_end:
   lea R11, [rel temp_8]
   mov QWORD [R15+8], R11
   mov QWORD [R15+16], 2
-  ;; moving: foo_20 into closure
-  mov QWORD RAX, [RSP+24]
+  ;; moving in closure as var: foo_20
+  mov RAX, RBX
+  add RAX, 5
   mov QWORD [R15+24], RAX
   ;; create closure
   mov RAX, R15

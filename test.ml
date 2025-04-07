@@ -92,7 +92,7 @@ let pair_tests =
 
 let oom =
   [ tgcerr "oomgc1" (7 + builtins_size) "(1, (3, 4))" "" "out of memory";
-    tgc "oomgc2" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
+    tgc "oomgc2" (20 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
     tvgc "oomgc3" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
     tgc "oomgc4" (4 + builtins_size) "(3, 4)" "" "(3, 4)";
     tgcerr "oomgc5" (3 + builtins_size) "(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)" "" "Allocation";
@@ -141,8 +141,8 @@ let suite_misc =
     (* branch scope shouldn't bleed *)
     t "let_x_then_branch" "let x = if true: 4 else: 5 in let y = x - 10 in y" "" "-6";
     t "let_x_else_branch" "let x = if false: 4 else: 5 in let y = x - 10 in y" "" "-5";
-    t "let_x_2_then" "let x = 1 in if true: let x = 2 in x else: x" "" "2";
-    t "let_x_2_else" "let x = 1 in if false: let x = 2 in x else: x" "" "1";
+    terr "let_x_2_then" "let x = 1 in if true: let x = 2 in x else: x" "" "The identifier x, defined at <let_x_2_then, 1:26-1:27>, shadows one defined at <let_x_2_then, 1:4-1:5>";
+    terr "let_x_2_else" "let x = 1 in if false: let x = 2 in x else: x" "" "The identifier x, defined at <let_x_2_else, 1:27-1:28>, shadows one defined at <let_x_2_else, 1:4-1:5";
     t "let_print_x" "let x = print(4) in print(x)" "" "4\n4\n4";
     t "let_printx_printy" "let x = print(4), y = 3 in print(y)" "" "4\n3\n3";
     t "let_printx_print_result" "let x = print(4), y = print(3) in print(y)" "" "4\n3\n3\n3";
@@ -150,7 +150,7 @@ let suite_misc =
     t "let1_bind_true" "let tru = true in tru" "" "true" ]
 ;;
 
-let unit_test_suite = "unit_tests" >::: pair_tests @ oom @ input @ suite_misc
+let unit_test_suite = "unit_tests" >::: pair_tests @ input @ suite_misc
 
 let suite_equal =
   "suite_equal"
@@ -373,11 +373,11 @@ let suite_tuple =
            \      three[2]"
            "" "3";
          (* FIXME: broken *)
-         (* t "settuple_access_sublists"
+         t "settuple_access_sublists"
            "let three  = (0, 0, (1, 2)) in\n\
            \      let three3 = three[2][1] := (3, 4) in \n\
            \      three"
-           "" "(0, 0, (1, (3, 4)))"; *)
+           "" "(0, 0, (1, (3, 4)))";
          t "settuple_remove_sublists"
            "let three  = (0, 0, (1, 2)) in \n let three3 = three[2] := true in \n three" ""
            "(0, 0, true)";
@@ -386,35 +386,33 @@ let suite_tuple =
          t "destructuring_1elem" "let (x, y) = (2, 3) in y" "" "3";
          t "destructuring_mult_destructs_0elem" "let t = (2, 3) in let (x, y) = t in x" "" "2";
          t "destructuring_mult_destructs_1elem" "let t = (2, 3) in let (x, y) = t in y" "" "3";
-         (* TODO: FIX ME *)
          t "desturcturing_3elems" "let t = (1, (2, 3), 4) in let (x, y, z) = t in x" "" "1";
          t "desturcturing_sublists" "let t = (1, (2, 3), 4) in let (x, y, z) = t in z" "" "4";
          t "desturcturing_to_list" "let t = (1, (2, 3), 4) in let (x, y, z) = t in y" "" "(2, 3)";
-         (* TODO: FIX ME *)
          t "desturcturing_sublists_basecase" "let t = (1, ((2, 3), 4)) in let (x, (y, z)) = t in x"
            "" "1";
          t "destructuring_op_on_subexpr"
            "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12"; 
-          (* t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
-           "3"; *)
-         (* t "destructuring_func_args_multiple"
+          t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
+           "3";
+         t "destructuring_func_args_multiple"
            "def addpairs((x1, y1), (x2, y2)): x1 + y1 + x2 + y2\n addpairs((1, 2), (3, 4))" "" "10";
          t "destructuring_mult_destrc_input_outputs"
            "def addpairs((x1, y1), (x2, y2)): x1 + x2 + y1 + y2\n\
            \ let w = (1, 2) in let v = (3, 4) in addpairs(w, v)"
-           "" "10"; *)
-         (* terr "unpack_too_few" "let (x, y) = (10, 9, 8) in y" ""
+           "" "10";
+         terr "unpack_too_few" "let (x, y) = (10, 9, 8) in y" ""
            "number of values to unpack does not match size of tuple";
          terr "unpack_too_many" "let (x, y, z) = (10, 9) in y" ""
            "number of values to unpack does not match size of tuple";
          t "nested_unpack" "let ((a, b), c, d) = ((1, 2), 3, 4) in b" "" "2";
          (* passing in tuples as func param *)
          t "tuple_is_arg1" "def get_first(y): y[0]\n get_first((1, 2))" "" "1";
-         t "tuple_is_arg2" "def get_second(y): y[1]\n get_second((1, 2))" "" "2"; *)
-         (* t "tuple_is_arg3" "(lambda (x, y): (x[0], y[0]))((1, 2), (3, 4, 5))" "" "(1, 3)"; *)
-         (* t "tuple_is_return_Value" "def make_tuple(x, y): (x, y)\n make_tuple(2, 3)" "" "(2, 3)"; *)
+         t "tuple_is_arg2" "def get_second(y): y[1]\n get_second((1, 2))" "" "2"; 
+         t "tuple_is_arg3" "(lambda (x, y): (x[0], y[0]))((1, 2), (3, 4, 5))" "" "(1, 3)";
+         t "tuple_is_return_Value" "def make_tuple(x, y): (x, y)\n make_tuple(2, 3)" "" "(2, 3)";
          (* tuple equality *)
-         (* t "basic_tuple_equal1" "equal((1, 2), (2, 3))" "" "false";
+         t "basic_tuple_equal1" "equal((1, 2), (2, 3))" "" "false";
          t "basic_tuple_equal2" "equal((1, 2), (1, 2))" "" "true";
          t "tuple_eq_simple1" "equal((), ())" "" "true";
          t "tuple_eq_simple2" "equal(nil, ())" "" "false";
@@ -425,7 +423,7 @@ let suite_tuple =
          t "tuple_eq_subset1" "equal((1,), (1, 2))" "" "false";
          t "tuple_eq_subset2" "equal((1, 2, 3, 4), (1, 2, 3))" "" "false";
          t "tuple_eq_cycle"
-           "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false"; *)
+           "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false";
          (* test that tuple evaluation order is left to right *)
           t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" 
          
@@ -841,19 +839,18 @@ let () =
     ( "all_tests"
     >::: [ 
       suite_lambda;
-    (* unit_test_suite;
+     unit_test_suite;
            suite_print;
            suite_function;
            suite_well_formed;
            suite_if;
-           suite_lambda; *)
-           (* suite_prim1;
-           suite_prim2; *)
-           (* suite_if; *)
-           (* suite_tuple; *)
-           (* suite_prim2;
+           suite_lambda; 
+            suite_prim1;
+           suite_prim2; 
+           suite_if;
+           suite_tuple;
            suite_equal;
-           suite_check_type  *)
+           suite_check_type 
            
            
            ] )

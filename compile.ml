@@ -1598,6 +1598,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let lambda_env = find overall_env lambda_tag in
       let temp_name_start = sprintf "temp_%d" lambda_tag in
       let temp_name_end = sprintf "temp_%d_end" lambda_tag in
+      let end_tagging = sprintf "temp_%d_tagging" lambda_tag in 
       let var_count = deepest_stack body lambda_env in
       let args_length = List.length args in
       let free_variables_set = free_vars (ACExpr e) in
@@ -1609,14 +1610,21 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         List.concat
           (List.mapi
              (fun i arg ->
+               let new_label =  sprintf "%s_%d" end_tagging i in
                let arg_mov_value = find current_env arg in
                let reg15_offset = 3 + i in
                match arg_mov_value with
                | Reg register ->
-                   [ ILineComment (sprintf "moving in closure as var: %s" arg);
-                     IMov (Reg RAX, Reg register);
-                     IAdd (Reg RAX, Const closure_tag);
-                     IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ]
+                  [ ILineComment (sprintf "moving in closure as var: %s" arg);
+                    IMov (Reg RAX, Reg register);
+                    IMov (Reg scratch_reg, Reg register);
+                    IAnd (Reg scratch_reg, HexConst closure_tag_mask);
+                    ICmp (Reg scratch_reg, HexConst closure_tag);
+                    IJe (Label new_label);
+                    IAdd (Reg RAX, Const 5L);
+                    ILabel new_label;
+                    IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX);
+                    ]
                | _ ->
                    [ ILineComment (sprintf "moving: %s into closure" arg);
                      IMov (Sized (QWORD_PTR, Reg RAX), arg_mov_value);
