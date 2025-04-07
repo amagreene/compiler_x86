@@ -938,6 +938,16 @@ let rec update_env overall_env closure_tag append_value =
         (y, v) :: update_env xs closure_tag append_value
 ;;
 
+let rec replace_value overall_env closure_tag new_value =
+  match overall_env with
+  | [] -> failwith "item not found"
+  | (y, v) :: xs ->
+      if y = closure_tag then
+        (y, new_value) :: xs
+      else
+        (y, v) :: update_env xs closure_tag new_value
+;;
+
 (* Builds up an environment that maps each let-bound name to a stack index 
 (RegOffset(~-8 * stackIndex, RBP)).
 
@@ -1321,33 +1331,39 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
 *)
 
   (* helper for composite expressions *)
-  let rec ra_cexpr (e : (neighborst * tag) cexpr) (overall_env : arg name_envt tag_envt) : arg name_envt tag_envt =
-    (* let rec ns_cexpr
-      (e : tag cexpr)
+  let rec ns_cexpr
+    (e : (freevars * tag) cexpr)
       (current_closure : tag)
       (overall_env : arg name_envt tag_envt) : arg name_envt tag_envt =
     match e with
     | CIf (_, thn, els, _) ->
-        let thn_env, si1 = ns_aexpr thn current_closure overall_env si0 in
-        ns_aexpr els current_closure thn_env si1
-    | CLambda (args, body, lambda_tag) ->
+      let thn_env = ns_aexpr thn current_closure overall_env in 
+      ns_aexpr els current_closure thn_env 
+    | CLambda (args, body, (_, lambda_tag)) ->
+        (* IDEA -- in the lambda body, we move the arguments from RBP to the right registers? Or idk do we just keep this?  *)
         let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
         let lambda_env = [(lambda_tag, arg_env)] in
         let new_env = overall_env @ lambda_env in
-        ns_aexpr body lambda_tag new_env si0
-    | _ -> (overall_env, si0) *)
+        ns_aexpr body lambda_tag new_env
+    | _ -> (overall_env)
   (* helper for ANF expressions *)
-  let rec ns_aexpr
+   and ns_aexpr
       (e : (freevars * tag) aexpr)
       (current_closure : tag)
       (overall_env : arg name_envt tag_envt) : arg name_envt tag_envt =
     (match e with
-    | ALet (id, assign_value, body, _) -> failwith "Todo"
-        (* let av_env = ns_cexpr assign_value current_closure overall_env in
-        let new_env_additions = [(id, RegOffset (si1 + 1, RSP))] in
-        let env_w_addition = update_env av_env current_closure new_env_additions in
-        let si2 = si1 + 1 in *)
-        ns_aexpr body current_closure env_w_addition si2
+    | ALet (_, assign_value, body, _) ->
+        let _, let_graph = interfere e in 
+        let current_env = find overall_env current_closure in
+        let let_env = color_graph let_graph current_env in 
+        let env_new = replace_value overall_env current_closure let_env in 
+
+        let _, assign_graph = interfere (ACExpr assign_value) in 
+        let current_env = find env_new current_closure in
+        let assign_env = color_graph assign_graph current_env in 
+        let env_newer = replace_value overall_env current_closure assign_env in 
+
+        ns_aexpr body current_closure env_newer 
     | ALetRec ((id, assign_value) :: [], body, _) -> failwith "Todo"
         (* TODO: should we disallow letrecs with more than 1 binding? *)
         (* let av_env, si1 = ns_cexpr assign_value current_closure overall_env in
@@ -1356,14 +1372,23 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         let si2 = si1 + 1 in
         ns_aexpr body current_closure env_w_addition *)
     | ALetRec (_, _, _) -> raise (InternalCompilerError "Mutual Recursion is not supported")
-    | ASeq (expr1, expr2, _) -> failwith "todo"
-        (* let expr1_env, si1 = ns_cexpr expr1 current_closure overall_env in
-        ns_aexpr expr2 current_closure expr1_env *)
+    | ASeq (expr1, expr2, _) -> 
+      let _, seq_graph = interfere e in 
+      let current_env = find overall_env current_closure in
+      let seq_env = color_graph seq_graph current_env in 
+      let env_new = replace_value overall_env current_closure seq_env in 
+
+      let _, expr1_graph = interfere (ACExpr expr1) in 
+      let current_env = find env_new current_closure in
+      let expr1_env = color_graph expr1_graph current_env in 
+      let env_newer = replace_value overall_env current_closure expr1_env in 
+
+      ns_aexpr expr2 current_closure env_newer 
     | ACExpr cexpr -> ns_cexpr cexpr current_closure overall_env)
   in 
-  match prog with
-  | AProgram (main, prog_tag) ->
-      let new_prog = free_vars_cache prog in 
+  let new_prog = free_vars_cache prog in 
+  match new_prog with
+  | AProgram (main, (free_vars, prog_tag)) ->
       let init_env = [(prog_tag, [])] in
       let main_env = ns_aexpr main prog_tag init_env in 
       (prog, main_env)
