@@ -17,9 +17,13 @@ type 'a name_envt = (string * 'a) list
 
 type 'a tag_envt = (tag * 'a) list
 
-let print_env env how =
-  debug_printf "Env is\n";
-  List.iter (fun (id, bind) -> debug_printf "  %s -> %s\n" id (how bind)) env
+let print_name_env env =
+  List.iter (fun (str, arg) -> Printf.printf "         %s -> %s\n" str (arg_to_asm arg)) env
+;;
+
+let print_env env =
+  Printf.printf "Env is\n";
+  List.iter (fun (tag, name_envt) -> Printf.printf "  %d -> \n" tag; print_name_env name_envt) env
 ;;
 
 (* let print_name_envt (env : (string * arg) list) =
@@ -167,9 +171,8 @@ let prim_bindings =
 ;;
 
 let native_fun_bindings = []
-  
-  
-  (* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
+
+(* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
 
@@ -1244,13 +1247,13 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
      |CTuple (_, (fv, _))
      |CGetItem (_, _, (fv, _))
      |CSetItem (_, _, _, (fv, _)) ->
-        Printf.printf "in body: ";
-        (StringSet.iter print_endline live_out);
+        (* Printf.printf "in body: "; *)
+        (* (StringSet.iter print_endline live_out); *)
         let live_in = StringSet.union fv live_out in
-        Printf.printf "with free_variables: ";
-        (StringSet.iter print_endline live_in);
-        let new_graph = make_interconnected_graph current_graph live_in in 
-        Printf.printf "BODY GRAPH: %s\n" (string_of_graph new_graph);
+        (* Printf.printf "with free_variables: ";
+        (StringSet.iter print_endline live_in); *)
+        let new_graph = make_interconnected_graph current_graph live_in in
+        (* Printf.printf "BODY GRAPH: %s\n" (string_of_graph new_graph); *)
         (live_in, new_graph)
     | CImmExpr immexpr -> interfere_immexpr immexpr live_out current_graph
   (* helper for ANF expressions *)
@@ -1262,23 +1265,21 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         interfere_cexpr expr1 expr2_live_out expr2_graph
     | ALet (id, assign_val, body, _) ->
         (* TODO: document the case the zack talked about that explains we why do the set removal *)
-        Printf.printf "creating graph for let binding\n";
-        Printf.printf "%s" id; 
-        let new_set = (StringSet.add id live_out) in 
-        Printf.printf "before body: ";
-        (StringSet.iter print_endline new_set);
-        let body_live_out, body_graph =
-          interfere_aexpr body new_set current_graph
-        in
-        Printf.printf "after body: ";
-        (StringSet.iter print_endline body_live_out);
-        Printf.printf "%s\n" (string_of_graph body_graph); 
+        (* Printf.printf "creating graph for let binding\n";
+        Printf.printf "%s" id;  *)
+        let new_set = StringSet.add id live_out in
+        (* Printf.printf "before body: ";
+        (StringSet.iter print_endline new_set); *)
+        let body_live_out, body_graph = interfere_aexpr body new_set current_graph in
+        (* Printf.printf "after body: ";
+        (StringSet.iter print_endline body_live_out); *)
+        (* Printf.printf "%s\n" (string_of_graph body_graph);  *)
         let body_without_assign = StringSet.remove id body_live_out in
         let assign_live_out, assign_graph =
           interfere_cexpr assign_val body_without_assign body_graph
         in
-        Printf.printf "after assign: ";
-        Printf.printf "%s\n" (string_of_graph assign_graph); 
+        (* Printf.printf "after assign: ";
+        Printf.printf "%s\n" (string_of_graph assign_graph);  *)
         (StringSet.remove id assign_live_out, assign_graph)
     | ALetRec (bindings, body, _) ->
         let fun_names = StringSet.of_list (List.map (fun (name, _) -> name) bindings) in
@@ -1292,16 +1293,18 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
               interfere_cexpr assign_val live_out bind_graph )
             (body_live_out, body_graph) bindings
         in
-        (StringSet.diff assign_live_out fun_names, assign_graph)
-    (* interfere_cexpr assign_val body_live_out body_graph *)
-    (* in *)
-    (* (StringSet.remove id assign_live_out, assign_graph) *)
+        failwith "todo"
+        (* in
+        let body_live_out = (StringSet.diff assign_live_out fun_names, assign_graph) in
+        let assign_live_out, assign_graph = interfere_cexpr assign_val body_live_out body_graph
+        in
+        (StringSet.remove id assign_live_out, assign_graph) *)
     | ACExpr cexpr -> interfere_cexpr cexpr live_out current_graph
   in
-  let vars, g = interfere_aexpr e StringSet.empty Graph.empty in 
-  Printf.printf "%s\n" (string_of_graph g); 
+  let vars, g = interfere_aexpr e StringSet.empty Graph.empty in
+  Printf.printf "%s\n" (string_of_graph g);
   Printf.printf "calling interfere\n";
-  vars, g
+  (vars, g)
 ;;
 
 let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
@@ -1358,12 +1361,16 @@ let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
       (si : int) : arg name_envt =
     match worklist with
     | [] -> current_colorings
-    | x :: xs ->
-        let new_si, new_env = color_node x g current_colorings si in
-        create_environment xs g new_env new_si
+    | x :: xs -> (
+      match find_opt current_colorings x with
+      | None ->
+          let new_si, new_env = color_node x g current_colorings si in
+          create_environment xs g new_env new_si
+      | Some _ -> create_environment xs g current_colorings si )
   in
   let final_workstack = generate_worklist g [] in
-  let g = create_environment final_workstack g init_env 0 in g
+  let g = create_environment final_workstack g init_env 0 in
+  g
 ;;
 
 let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag_envt =
@@ -1421,7 +1428,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
   | AProgram (main, (_, prog_tag)) ->
       let init_env = [(prog_tag, [])] in
       let main_env = ns_aexpr main prog_tag init_env in
-      (prog, main_env)
+      print_env main_env; (prog, main_env)
 ;;
 
 let count_vars e =

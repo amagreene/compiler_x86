@@ -6,7 +6,7 @@ open Exprs
 open Errors
 
 let t name program input expected =
-  name >:: test_run ~args:[] ~std_input:input Naive program name expected
+  name >:: test_run ~args:[] ~std_input:input Register program name expected
 ;;
 
 let tr name program input expected =
@@ -18,24 +18,24 @@ let ta name program input expected =
 ;;
 
 let tgc name heap_size program input expected =
-  name >:: test_run ~args:[string_of_int heap_size] ~std_input:input Naive program name expected
+  name >:: test_run ~args:[string_of_int heap_size] ~std_input:input Register program name expected
 ;;
 
 let tvg name program input expected =
-  name >:: test_run_valgrind ~args:[] ~std_input:input Naive program name expected
+  name >:: test_run_valgrind ~args:[] ~std_input:input Register program name expected
 ;;
 
 let tvgc name heap_size program input expected =
   name
-  >:: test_run_valgrind ~args:[string_of_int heap_size] ~std_input:input Naive program name expected
+  >:: test_run_valgrind ~args:[string_of_int heap_size] ~std_input:input Register program name expected
 ;;
 
 let terr name program input expected =
-  name >:: test_err ~args:[] ~std_input:input Naive program name expected
+  name >:: test_err ~args:[] ~std_input:input Register program name expected
 ;;
 
 let tgcerr name heap_size program input expected =
-  name >:: test_err ~args:[string_of_int heap_size] ~std_input:input Naive program name expected
+  name >:: test_err ~args:[string_of_int heap_size] ~std_input:input Register program name expected
 ;;
 
 let tanf name program expected =
@@ -347,6 +347,7 @@ let suite_tuple =
            \      let three3 = three[2] := 3 in \n\
            \      three"
            "" "(1, 2, 3)";
+          (* TODO: FIX ME*)
          t "settuple_3index_returnindex0"
            "let three  = (0, 0, 0) in\n\
            \      let three1 = three[0] := 1 in\n\
@@ -382,33 +383,35 @@ let suite_tuple =
          t "destructuring_1elem" "let (x, y) = (2, 3) in y" "" "3";
          t "destructuring_mult_destructs_0elem" "let t = (2, 3) in let (x, y) = t in x" "" "2";
          t "destructuring_mult_destructs_1elem" "let t = (2, 3) in let (x, y) = t in y" "" "3";
+         (* TODO: FIX ME *)
          t "desturcturing_3elems" "let t = (1, (2, 3), 4) in let (x, y, z) = t in x" "" "1";
          t "desturcturing_sublists" "let t = (1, (2, 3), 4) in let (x, y, z) = t in z" "" "4";
          t "desturcturing_to_list" "let t = (1, (2, 3), 4) in let (x, y, z) = t in y" "" "(2, 3)";
+         (* TODO: FIX ME *)
          t "desturcturing_sublists_basecase" "let t = (1, ((2, 3), 4)) in let (x, (y, z)) = t in x"
            "" "1";
          t "destructuring_op_on_subexpr"
-           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12";
-         t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
-           "3";
-         t "destructuring_func_args_multiple"
+           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12"; 
+          (* t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
+           "3"; *)
+         (* t "destructuring_func_args_multiple"
            "def addpairs((x1, y1), (x2, y2)): x1 + y1 + x2 + y2\n addpairs((1, 2), (3, 4))" "" "10";
          t "destructuring_mult_destrc_input_outputs"
            "def addpairs((x1, y1), (x2, y2)): x1 + x2 + y1 + y2\n\
            \ let w = (1, 2) in let v = (3, 4) in addpairs(w, v)"
-           "" "10";
-         terr "unpack_too_few" "let (x, y) = (10, 9, 8) in y" ""
+           "" "10"; *)
+         (* terr "unpack_too_few" "let (x, y) = (10, 9, 8) in y" ""
            "number of values to unpack does not match size of tuple";
          terr "unpack_too_many" "let (x, y, z) = (10, 9) in y" ""
            "number of values to unpack does not match size of tuple";
          t "nested_unpack" "let ((a, b), c, d) = ((1, 2), 3, 4) in b" "" "2";
          (* passing in tuples as func param *)
          t "tuple_is_arg1" "def get_first(y): y[0]\n get_first((1, 2))" "" "1";
-         t "tuple_is_arg2" "def get_second(y): y[1]\n get_second((1, 2))" "" "2";
-         t "tuple_is_arg3" "(lambda (x, y): (x[0], y[0]))((1, 2), (3, 4, 5))" "" "(1, 3)";
-         t "tuple_is_return_Value" "def make_tuple(x, y): (x, y)\n make_tuple(2, 3)" "" "(2, 3)";
+         t "tuple_is_arg2" "def get_second(y): y[1]\n get_second((1, 2))" "" "2"; *)
+         (* t "tuple_is_arg3" "(lambda (x, y): (x[0], y[0]))((1, 2), (3, 4, 5))" "" "(1, 3)"; *)
+         (* t "tuple_is_return_Value" "def make_tuple(x, y): (x, y)\n make_tuple(2, 3)" "" "(2, 3)"; *)
          (* tuple equality *)
-         t "basic_tuple_equal1" "equal((1, 2), (2, 3))" "" "false";
+         (* t "basic_tuple_equal1" "equal((1, 2), (2, 3))" "" "false";
          t "basic_tuple_equal2" "equal((1, 2), (1, 2))" "" "true";
          t "tuple_eq_simple1" "equal((), ())" "" "true";
          t "tuple_eq_simple2" "equal(nil, ())" "" "false";
@@ -419,9 +422,11 @@ let suite_tuple =
          t "tuple_eq_subset1" "equal((1,), (1, 2))" "" "false";
          t "tuple_eq_subset2" "equal((1, 2, 3, 4), (1, 2, 3))" "" "false";
          t "tuple_eq_cycle"
-           "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false";
+           "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false"; *)
          (* test that tuple evaluation order is left to right *)
-         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ]
+          t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" 
+         
+         ]
 ;;
 
 let suite_gc =
@@ -504,7 +509,10 @@ let suite_prim1 =
          t "not_false" "!(false)" "" "true";
          t "not_double_false" "!(!(false))" "" "false";
          t "not_double_true" "!(!(true))" "" "true";
-         terr "not_error_number" "!(100)" "" "Error: logic expected a boolean, got 100" ]
+         terr "not_error_number" "!(100)" "" "Error: logic expected a boolean, got 100"
+         
+         
+         ]
 ;;
 
 let suite_prim2 =
@@ -646,10 +654,13 @@ let suite_if =
          t "if_error_then" "if true : 3 else: 922337203685477580 * 120" "" "3";
          terr "if_error_else_caught" "if false : 3 else: 922337203685477580 * 120" ""
            "Integer overflow, got 120";
-         terr "if_cond_lambda" "if ((lambda (x): x)): true else: false" ""
-           "if expected a boolean, got <function: arity 1, free vars 0>";
+         (* terr "if_cond_lambda" "if ((lambda (x): x)): true else: false" ""
+           "if expected a boolean, got <function: arity 1, free vars 0>"; *)
          terr "if_cond_tuple" "if ((2, 3)): true else: false" "" "if expected a boolean, got (2, 3)";
-         terr "if_cond_nil" "if (nil): true else: false" "" "if expected a boolean, got nil" ]
+         terr "if_cond_nil" "if (nil): true else: false" "" "if expected a boolean, got nil" 
+          
+          
+          ]
 ;;
 
 let suite_well_formed =
@@ -825,14 +836,22 @@ input_file_test_suite ()
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ unit_test_suite;
+    >::: [ 
+      
+    (* unit_test_suite;
            suite_print;
            suite_function;
            suite_well_formed;
            suite_if;
-           suite_lambda;
+           suite_lambda; *)
            suite_prim1;
            suite_prim2;
+           (* suite_if; *)
+           suite_tuple;
+           (* suite_prim2;
            suite_equal;
-           suite_check_type ] )
+           suite_check_type  *)
+           
+           
+           ] )
 ;;

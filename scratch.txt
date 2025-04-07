@@ -107,14 +107,14 @@ align 16
   ;; <
   mov R11, 0
   cmp RAX, R11
-  jl near true_branch_4
+  jl near true_branch_9
   mov RAX, 0x7fffffffffffffff
-  jmp near end_cmp_4
+  jmp near end_cmp_9
 align 16
-true_branch_4:
+true_branch_9:
   mov RAX, 0xffffffffffffffff
 align 16
-end_cmp_4:
+end_cmp_9:
   mov R11, 0xffffffffffffffff
   mov RSI, 0
   cmp RAX, R11
@@ -134,6 +134,97 @@ end_cmp_4:
   mov RDX, 2
   sub RAX, 1
   mov R11, 0
+  shr R11, 1
+  mov [RAX + R11 * 8 + 8], RDX
+  add RAX, 1
+  mov RAX, RDX
+  mov R14, RAX
+  mov RSI, R12
+  ;; checking if tuple
+  ;; Performing istuple
+  mov RAX, R12
+  mov R11, 0x7
+  and RAX, R11
+  mov R11, 1
+  mov CL, AL
+  shl R11, CL
+  shl R11, 62
+  mov RAX, R11
+  mov R11, 0x7fffffffffffffff
+  or RAX, R11
+  mov R11, 0x7fffffffffffffff
+  cmp RAX, R11
+  je near ?err_set_not_tuple
+  ;; checking if tuple is nil
+  mov RAX, R12
+  sub RAX, 1
+  mov R11, 0x0
+  cmp RAX, R11
+  je near ?err_nil_deref
+  mov RSI, 2
+  ;; checking if index is number
+  mov RSI, 2
+  ;; Performing isnum
+  mov RAX, 2
+  shl RAX, 63
+  mov R11, 0xffffffffffffffff
+  xor RAX, R11
+  mov R11, 0x7fffffffffffffff
+  cmp RAX, R11
+  je near ?err_index_not_num
+  ;; checking if index is too small
+  mov RSI, 0
+  ;; Performing isnum
+  mov RAX, 2
+  shl RAX, 63
+  mov R11, 0xffffffffffffffff
+  xor RAX, R11
+  ;; jumping if input is not number
+  mov RSI, 2
+  cmp RAX, 0xffffffffffffffff
+  jne near ?err_cmp_not_num
+  mov RSI, 2
+  ;; Performing isnum
+  mov RAX, 0
+  shl RAX, 63
+  mov R11, 0xffffffffffffffff
+  xor RAX, R11
+  ;; jumping if input is not number
+  mov RSI, 0
+  cmp RAX, 0xffffffffffffffff
+  jne near ?err_cmp_not_num
+  ;; moving e_reg_1 into add
+  mov RAX, 2
+  ;; <
+  mov R11, 0
+  cmp RAX, R11
+  jl near true_branch_5
+  mov RAX, 0x7fffffffffffffff
+  jmp near end_cmp_5
+align 16
+true_branch_5:
+  mov RAX, 0xffffffffffffffff
+align 16
+end_cmp_5:
+  mov R11, 0xffffffffffffffff
+  mov RSI, 2
+  cmp RAX, R11
+  je near ?err_set_low_index
+  ;; checking if index too big
+  ;; getting list size
+  mov RAX, R12
+  sub RAX, 1
+  mov RAX, QWORD [RAX+0]
+  shr RAX, 1
+  mov R11, 2
+  shr R11, 1
+  cmp RAX, R11
+  jle near ?err_set_high_index
+  ;; mutating tuple at index
+  mov RAX, R12
+  mov RDX, 4
+  sub RAX, 1
+  mov R11, 2
   shr R11, 1
   mov [RAX + R11 * 8 + 8], RDX
   add RAX, 1
