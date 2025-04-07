@@ -135,9 +135,52 @@ temp_14_end:
   add RAX, 5
   add R15, 32
   mov [RSP+16], RAX
-  jmp near temp_7_end
+  ;; making lambda for foo_20
+  jmp near temp_12_end
 align 16
-temp_7:
+temp_12:
+  push RBP
+  mov RBP, RSP
+  ;; Unpacking closure setup
+  sub RSP, 0
+  ;; cleaning up stack!!!
+  mov R11, [RBP+16]
+  sub R11, 5
+  sub RSP, 16
+  ;; Cleaning stack
+  ;; cleaning up stack!!!
+  mov QWORD [RSP+0], 51996
+  mov QWORD [RSP+8], 51996
+  ;; Adding address of the end of the heap to the top of stack
+  mov QWORD [RSP+0], 16
+  ;; starting function execution
+  mov RAX, [RBP+24]
+  ;; cleaning up stack
+  mov RSP, RBP
+  pop RBP
+  ret
+align 16
+temp_12_end:
+  ;; checking for out of memory before creating closure
+  mov R11, 32
+  add R11, R15
+  mov R10, [rel ?HEAP_END]
+  cmp R11, R10
+  jge near ?err_out_of_memory
+  ;; filling in closure info
+  mov QWORD [R15+0], 2
+  lea R11, [rel temp_12]
+  mov QWORD [R15+8], R11
+  mov QWORD [R15+16], 0
+  ;; create closure
+  mov RAX, R15
+  add RAX, 5
+  add R15, 48
+  mov [RSP+24], RAX
+  ;; making lambda for bar_26
+  jmp near temp_8_end
+align 16
+temp_8:
   push RBP
   mov RBP, RSP
   ;; Unpacking closure setup
@@ -146,55 +189,46 @@ temp_7:
   mov QWORD [RSP+0], 51996
   mov R11, [RBP+16]
   sub R11, 5
-  ;; moving variable: input_14
+  ;; moving variable: foo_20
   mov RAX, [R11+24]
   mov [RBP-8], RAX
-  sub RSP, 48
+  sub RSP, 16
   ;; Cleaning stack
   ;; cleaning up stack!!!
   mov QWORD [RSP+0], 51996
   mov QWORD [RSP+8], 51996
-  mov QWORD [RSP+16], 51996
-  mov QWORD [RSP+24], 51996
-  mov QWORD [RSP+32], 51996
-  mov QWORD [RSP+40], 51996
   ;; Adding address of the end of the heap to the top of stack
   mov QWORD [RSP+0], 16
   ;; starting function execution
-  call ?input
-  mov [RSP+24], RAX
-  mov RSI, [RSP+24]
-  ;; Performing isnum
-  mov RAX, [RBP+24]
-  shl RAX, 63
-  mov R11, 0xffffffffffffffff
-  xor RAX, R11
-  ;; jumping if input is not number
-  mov RSI, [RBP+24]
-  cmp RAX, 0xffffffffffffffff
-  jne near ?err_arith_not_num
-  mov RSI, [RBP+24]
-  ;; Performing isnum
-  mov RAX, [RSP+24]
-  shl RAX, 63
-  mov R11, 0xffffffffffffffff
-  xor RAX, R11
-  ;; jumping if input is not number
-  mov RSI, [RSP+24]
-  cmp RAX, 0xffffffffffffffff
-  jne near ?err_arith_not_num
-  ;; moving e_reg_1 into add
-  mov RAX, [RBP+24]
-  ;; +
-  ;; adding e_reg_2 into add
-  add RAX, [RSP+24]
-  jo near ?overflow_occurance
+  ;; checking that foo_20 is actually a function
+  mov RSI, [RBP-8]
+  mov RAX, [RBP-8]
+  mov R11, RAX
+  and R11, 0x7
+  cmp R11, 0x5
+  jne near ?err_call_not_closure
+  sub RAX, 0x5
+  ;; checking arity for foo_20
+  cmp QWORD [RAX+0], 2
+  mov RSI, 2
+  jne near ?err_call_arity
+  ;; moving heap_end_addr to rdi
+  mov RDI, [rel ?HEAP_END]
+  ;; making function call
+  ;; moving a fixed argument
+  mov R11, [RBP+24]
+  push R11
+  ;; moving the compiled_lambda
+  mov R11, [RBP-8]
+  push R11
+  call [RAX+8]
+  add RSP, 16
   ;; cleaning up stack
   mov RSP, RBP
   pop RBP
   ret
 align 16
-temp_7_end:
+temp_8_end:
   ;; checking for out of memory before creating closure
   mov R11, 40
   add R11, R15
@@ -203,18 +237,18 @@ temp_7_end:
   jge near ?err_out_of_memory
   ;; filling in closure info
   mov QWORD [R15+0], 2
-  lea R11, [rel temp_7]
+  lea R11, [rel temp_8]
   mov QWORD [R15+8], R11
   mov QWORD [R15+16], 2
-  ;; moving: input_14 into closure
-  mov QWORD RAX, [RSP+16]
+  ;; moving: foo_20 into closure
+  mov QWORD RAX, [RSP+24]
   mov QWORD [R15+24], RAX
   ;; create closure
   mov RAX, R15
   add RAX, 5
   add R15, 48
   mov [RSP+32], RAX
-  ;; checking that x_20 is actually a function
+  ;; checking that bar_26 is actually a function
   mov RSI, [RSP+32]
   mov RAX, [RSP+32]
   mov R11, RAX
@@ -222,7 +256,7 @@ temp_7_end:
   cmp R11, 0x5
   jne near ?err_call_not_closure
   sub RAX, 0x5
-  ;; checking arity for x_20
+  ;; checking arity for bar_26
   cmp QWORD [RAX+0], 2
   mov RSI, 2
   jne near ?err_call_arity
