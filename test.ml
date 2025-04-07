@@ -848,7 +848,20 @@ let temp_suite = "temp_suite" >::: [
         (lambda (a): a + z)(x)
     ) in 
      foo(2, 4)" "" "5";
+
+    t "lambda_reg_reuse" "let foo = (lambda (x): let y = x + 1 in let z = y + x in z) in let bar = (lambda (x): let y = x + 1 in let z = y + x in z) in print(foo(4)); bar(4)" "" "9\n9";
 ]
+
+(*
+
+(* BROKEN FOR AMANDA???? *)
+
+         tvg "lambda_recursion"
+           "let rec countdown = (lambda (t): if t == 0: 0 else: countdown(print(t - 1))) in \
+            countdown(5)"
+           "" "4\n3\n2\n1\n0\n0";
+           
+           *)
 
 let () =
   run_test_tt_main
