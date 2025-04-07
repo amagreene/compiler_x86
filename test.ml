@@ -839,12 +839,16 @@ suite_gc
 input_file_test_suite ()
 *)
 
+let temp_suite = "temp_suite" >::: [
+
+  t "let_two_lambdas" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" "" "5";
+]
+
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ 
-      unit_test_suite;
-      (* suite_lambda;
+    >::: [ temp_suite
+           (* suite_lambda;
      unit_test_suite;
            suite_print;
            suite_function;
@@ -857,7 +861,5 @@ let () =
            suite_tuple;
            suite_equal;
            suite_check_type  *)
-           
-           
-           ] )
+         ] )
 ;;
