@@ -1669,7 +1669,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         IPush (Reg RBP);
         IMov (Reg RBP, Reg RSP);
         ILineComment "Unpacking closure setup";
-        ISub (Reg RSP, Const (Int64.of_int (num_free_vars * word_size))) ]
+        ISub (Reg RSP, Const (Int64.of_int ((num_free_vars + padding) * word_size))) ]
       @ clean_stack_func num_free_vars
       @ [IMov (Reg scratch_reg, RegOffset (2, RBP)); ISub (Reg scratch_reg, Const 5L)]
       @ get_closure_args
