@@ -1300,8 +1300,8 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
     | ACExpr cexpr -> interfere_cexpr cexpr live_out current_graph
   in
   let vars, g = interfere_aexpr e StringSet.empty Graph.empty in
-  Printf.printf "%s\n" (string_of_graph g);
-  Printf.printf "calling interfere\n";
+  (* Printf.printf "%s\n" (string_of_graph g); *)
+  (* Printf.printf "calling interfere\n"; *)
   (vars, g)
 ;;
 
@@ -1426,7 +1426,8 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
   | AProgram (main, (_, prog_tag)) ->
       let init_env = [(prog_tag, [])] in
       let main_env = ns_aexpr main prog_tag init_env in
-      print_env main_env; (prog, main_env)
+      (* print_env main_env; *)
+      (prog, main_env)
 ;;
 
 let count_vars e =
@@ -1495,11 +1496,16 @@ and reserve size tag =
   [ ILineComment "ABOUT TO GARBAGE COLLECT";
     IInstrComment
       (* in our implementation, end of heap is stored at the end *)
-      (IMov (Reg RAX, RelLabel heap_end_label), sprintf "Reserving %d words" (size / word_size));
+      (IMov (Reg RAX, RegOffset (0, RSP)), sprintf "Reserving %d words" (size / word_size));
     IMov (Reg scratch_reg, Const (Int64.of_int size));
     IAdd (Reg scratch_reg, Reg heap_reg);
     ICmp (Reg scratch_reg, Reg RAX);
-    IJge (Label ok) ]
+    IJge (Label ok) ] @
+  (* Pushing values in color registers onto the stack so that they are garbage collected as well *)
+  [IPush (Reg R12); 
+   IPush (Reg R13); 
+   IPush (Reg R14);
+   IPush (Reg RBX); ]
   @ native_call (Label "?try_gc")
       [ Sized (QWORD_PTR, Reg heap_reg);
         (* alloc_ptr in C *)
@@ -1511,8 +1517,13 @@ and reserve size tag =
   @ [ IInstrComment
         ( IMov (Reg heap_reg, Reg RAX),
           "assume gc success if returning here, so RAX holds the new heap_reg value" );
-      (* IMov (Reg scratch_reg, RegOffset (0, RSP)); *)
-      IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), RelLabel heap_end_label);
+      IMov (Reg scratch_reg, RelLabel heap_end_label);
+      IMov (RegOffset (0, RSP), Reg scratch_reg);
+        (* Pushing values in color registers onto the stack so that they are garbage collected as well *)
+      IPop (Reg RBX); 
+      IPop (Reg R14); 
+      IPop (Reg R13);
+      IPop (Reg R12);
       ILabel ok ]
 
 (* IMPLEMENT THIS FROM YOUR PREVIOUS ASSIGNMENT *)
@@ -1645,16 +1656,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ([], 3, -1, []) free_variables
       in
       let valid_env = new_env @ lambda_env in
-      let cur_heap_alignment = args_length + 4 in
-      let heap_alignment_in_words =
-        if cur_heap_alignment mod 2 == 0 then
-          cur_heap_alignment
-        else
-          cur_heap_alignment + 1
-      in
-      let total_heap_alignment = heap_alignment_in_words * word_size in
-      let garbage_collection = [] in
-      (* reserve total_heap_alignment lambda_tag in *)
+      let total_heap_alignment = (4 + num_free_vars + padding) * word_size in
+      let garbage_collection = reserve total_heap_alignment lambda_tag in
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
       let align_stack =
         if var_count mod 2 = 1 then
@@ -1987,7 +1990,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         (InternalCompilerError
            (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
-  | CTuple (tuple_values, _) ->
+  | CTuple (tuple_values, t_tag) ->
       let og_tuple_size = List.length tuple_values in
       let mov_r15_val = og_tuple_size + 1 in
       let padding =
@@ -2010,8 +2013,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             (current_instr @ new_mov_instr, index + 1) )
           ([], 1) tuple_values
       in
-      let garbage_collection = [] in
-      (* reserve total_moving t_tag in *)
+      let garbage_collection = reserve total_moving t_tag in 
       let checking_out_of_mem =
         [ ILineComment "making tuple!!";
           ILineComment "checking for out of memory";
@@ -2154,7 +2156,7 @@ and native_call label (args : arg list) =
     else
       []
   in
-  setup @ [ICall label] @ teardown
+  [IMov (Reg RDI, Const 1234567890L); ICall (Label "?print")] @ setup @ [ICall label] @ teardown
 
 (* TODO: delete call if we don't end up using it *)
 (* UPDATE THIS TO HANDLE FIRST-CLASS FUNCTIONS AS NEEDED -- THIS CODE WILL NOT WORK AS WRITTEN *)

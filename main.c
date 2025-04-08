@@ -391,6 +391,7 @@ void error(uint64_t code, SNAKEVAL val) {
     Also updates HEAP and HEAP_END to point to the new location of the heap
 */
 uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame, uint64_t* cur_stack_top) {
+  printf("ESTOY AQUI");
   uint64_t* new_heap = (uint64_t*)calloc(HEAP_SIZE + 15, sizeof(uint64_t));
   uint64_t* old_heap = HEAP;
   uint64_t* old_heap_end = HEAP_END;
@@ -432,8 +433,10 @@ uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame
     if (new_heap != NULL) free(new_heap);
     exit(ERR_OUT_OF_MEMORY);
   } else {
+    naive_print_heap(new_r15, new_r15);
     return new_r15;
   }
+  naive_print_heap(new_r15, new_r15);
   return new_r15;
 }
 

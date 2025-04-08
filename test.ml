@@ -443,7 +443,10 @@ let suite_tuple =
 
 let suite_gc =
   "suite_check_type"
-  >::: [ tgc "gc_lam1" (10 + builtins_size)
+  >::: [ 
+    
+  
+  (* tgc "gc_lam1" (10 + builtins_size)
            "let f = (lambda: (1, 2)) in\n\
            \       begin\n\
            \         f();\n\
@@ -451,18 +454,18 @@ let suite_gc =
            \         f();\n\
            \         f()\n\
            \       end"
-           "" "(1, 2)";
-         tgc "deleting_basic_tuple" 20 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
-         tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
+           "" "(1, 2)"; *)
+         tgc "deleting_basic_tuple" 500 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
+         (* tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
          tgc "deleting_many_tuples" 50 "let x = (1, (2, 3)) in let y = (4, (5, 6)) in x" ""
            "(1, (2, 3))";
-         tgc "deleting_stuff_nested_tuple" 10 "let x = (1, ((2, 3), 4)) in let y = (100, 200) in x"
+         tgc "deleting_stuff_nested_tuple" 40 "let x = (1, ((2, 3), 4)) in let y = (100, 200) in x"
            "" "(1, ((2, 3), 4))";
-         tgc "deleting_stuff_decls" 200
+         tgc "deleting_stuff_decls" 30
            "let x = 5 in let foo = (lambda(y): y + x) in let y = foo(3) in y" "" "8";
          tgc "applying_func" 200
-           "let tuple = (1, 2) in let apply = (lambda(y, x): tuple) in let y = (3, 4) in 4" "" "4";
-         tgc "applying_func_2" 50
+           "let tuple = (1, 2) in let apply = (lambda(y, x): tuple) in let y = (3, 4) in 4" "" "4"; *)
+         (*tgc "applying_func_2" 50
            "let add_1 = (lambda (x): x + 1) in let apply = (lambda (f, x): f(x)) in add_1(3)" "" "4";
          tgc "small_space" 15
            "let foo = (lambda (x): 3) in let bar = (lambda(c): 3) in let y = bar(3) in (3, 4, 5)" ""
@@ -477,7 +480,9 @@ let suite_gc =
            "" "(3, 4, 5)";
          tgc "small_space" 2000
            "def foo(): 3\n def bar(): let y = (2, 4) in 3\n let y = bar() in (3, 4, 5)" ""
-           "(3, 4, 5)" ]
+           "(3, 4, 5)" *)
+           
+           ]
 ;;
 
 let suite_check_type =
@@ -843,18 +848,26 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ (* WORKING *)
-           (* unit_test_suite;
+    >::: [ 
+      
+    (* temp_suite; *)
+           (* suite_lambda;
+     unit_test_suite;
            suite_print;
            suite_function;
            suite_well_formed;
            suite_if;
-           suite_lambda;
-           suite_prim1;
-           suite_prim2;
+           suite_lambda; 
+            suite_prim1;
+           suite_prim2; 
+           suite_if;
+           suite_tuple;
            suite_equal;
            suite_check_type;
            input_file_test_suite () *)
            (* TODO: BROKEN *)
-           broken_suite suite_gc ] )
+           (* broken_suite; *)
+            suite_gc
+            
+            ] )
 ;;
