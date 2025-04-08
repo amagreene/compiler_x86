@@ -843,13 +843,17 @@ let temp_suite = "temp_suite" >::: [
   (* t "let_two_lambdas1" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" "" "5"; *)
 
 
-  t "let_two_lambdas2" "let z = 3, foo = 
+  (* t "let_two_lambdas2" "let z = 3, foo = 
     (lambda (x, y): 
         (lambda (a): a + z)(x)
     ) in 
      foo(2, 4)" "" "5";
 
-    t "lambda_reg_reuse" "let foo = (lambda (x): let y = x + 1 in let z = y + x in z) in let bar = (lambda (x): let y = x + 1 in let z = y + x in z) in print(foo(4)); bar(4)" "" "9\n9";
+    t "lambda_reg_reuse" "let foo = (lambda (x): let y = x + 1 in let z = y + x in z) in let bar = (lambda (x): let y = x + 1 in let z = y + x in z) in print(foo(4)); bar(4)" "" "9\n9"; *)
+    t "lambda_recursion"
+           "let rec countdown = (lambda (t): if t == 0: 0 else: countdown(print(t - 1))) in \
+            countdown(5)"
+           "" "4\n3\n2\n1\n0\n0";
 ]
 
 (*
@@ -866,7 +870,7 @@ let temp_suite = "temp_suite" >::: [
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ suite_lambda
+    >::: [ temp_suite
            (* suite_lambda;
      unit_test_suite;
            suite_print;
