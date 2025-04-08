@@ -1495,7 +1495,7 @@ and reserve size tag =
   [ ILineComment "ABOUT TO GARBAGE COLLECT";
     IInstrComment
       (* in our implementation, end of heap is stored at the end *)
-      (IMov (Reg RAX, RegOffset (0, RSP)), sprintf "Reserving %d words" (size / word_size));
+      (IMov (Reg RAX, RelLabel heap_end_label), sprintf "Reserving %d words" (size / word_size));
     IMov (Reg scratch_reg, Const (Int64.of_int size));
     IAdd (Reg scratch_reg, Reg heap_reg);
     ICmp (Reg scratch_reg, Reg RAX);
@@ -1619,10 +1619,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                let reg15_offset = 3 + i in
                match arg_mov_value with
                | Reg R15 ->
-                  [ ILineComment (sprintf "moving in closure as var: %s" arg);
-                    IMov (Reg RAX, Reg R15);
-                    IAdd (Reg RAX, Const 5L);
-                    IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX);]
+                   [ ILineComment (sprintf "moving in closure as var: %s" arg);
+                     IMov (Reg RAX, Reg R15);
+                     IAdd (Reg RAX, Const 5L);
+                     IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ]
                | _ ->
                    [ ILineComment (sprintf "moving: %s into closure" arg);
                      IMov (Sized (QWORD_PTR, Reg RAX), arg_mov_value);
