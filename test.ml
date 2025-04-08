@@ -27,7 +27,9 @@ let tvg name program input expected =
 
 let tvgc name heap_size program input expected =
   name
-  >:: test_run_valgrind ~args:[string_of_int heap_size] ~std_input:input Register program name expected
+  >:: test_run_valgrind
+        ~args:[string_of_int heap_size]
+        ~std_input:input Register program name expected
 ;;
 
 let terr name program input expected =
@@ -60,10 +62,10 @@ let teq name actual expected = name >:: fun _ -> assert_equal expected actual ~p
 (*     assert_equal (List.sort c vars) (List.sort c expected) ~printer:str_list_print) *)
 (* ;; *)
 
-let builtins_size = 10 (*
+let builtins_size = 10
+(*
   4 (* arity + 0 vars + codeptr + padding *)
   * 1 (* TODO FIXME (List.length Compile.native_fun_bindings) *) *)
-;;
 
 let pair_tests =
   [ t "tup1"
@@ -91,26 +93,24 @@ let pair_tests =
 ;;
 
 let oom =
-  [ 
-    tgcerr "oomgc1" (7 + builtins_size) "(1, (3, 4))" "" "out of memory";
+  [ tgcerr "oomgc1" (7 + builtins_size) "(1, (3, 4))" "" "out of memory";
     tgc "oomgc2" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
-     tvgc "oomgc3" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
+    tvgc "oomgc3" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
     tgc "oomgc4" (4 + builtins_size) "(3, 4)" "" "(3, 4)";
-    tgcerr "oomgc5" (3 + builtins_size) "(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)" "" "out of memory"; 
-     tvgc "oomgc_equality" (8 + builtins_size) "equal((3, 4), (4, 3))" "" "false";
+    tgcerr "oomgc5" (3 + builtins_size) "(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)" "" "out of memory";
+    tvgc "oomgc_equality" (8 + builtins_size) "equal((3, 4), (4, 3))" "" "false";
     tvgc "oomgc_equality_printing" (8 + builtins_size) "equal(print((3, 4)), print((4, 3)))" ""
-      "(3, 4)\n(4, 3)\nfalse"; 
+      "(3, 4)\n(4, 3)\nfalse";
     tgcerr "oomgc_fun_with_list_oom" (9 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" ""
       "out of memory";
     tgc "oomgc_fun_with_list" (10 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" "" "(3, 4)";
-     tgc "oomgc_lambda_with_list" (10 + builtins_size)
+    tgc "oomgc_lambda_with_list" (10 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "(3, 4)";
-     tgcerr "oomgc_lambda_with_list_fail" (9 + builtins_size)
+    tgcerr "oomgc_lambda_with_list_fail" (9 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "out of memory";
     tgcerr "oomgc_lambda_fail" (3 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
       "out of memory";
-    tgc "oomgc_lambda_pass" (4 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3"   
-    ]
+    tgc "oomgc_lambda_pass" (4 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3" ]
 ;;
 
 let input =
@@ -143,8 +143,12 @@ let suite_misc =
     (* branch scope shouldn't bleed *)
     t "let_x_then_branch" "let x = if true: 4 else: 5 in let y = x - 10 in y" "" "-6";
     t "let_x_else_branch" "let x = if false: 4 else: 5 in let y = x - 10 in y" "" "-5";
-    terr "let_x_2_then" "let x = 1 in if true: let x = 2 in x else: x" "" "The identifier x, defined at <let_x_2_then, 1:26-1:27>, shadows one defined at <let_x_2_then, 1:4-1:5>";
-    terr "let_x_2_else" "let x = 1 in if false: let x = 2 in x else: x" "" "The identifier x, defined at <let_x_2_else, 1:27-1:28>, shadows one defined at <let_x_2_else, 1:4-1:5";
+    terr "let_x_2_then" "let x = 1 in if true: let x = 2 in x else: x" ""
+      "The identifier x, defined at <let_x_2_then, 1:26-1:27>, shadows one defined at \
+       <let_x_2_then, 1:4-1:5>";
+    terr "let_x_2_else" "let x = 1 in if false: let x = 2 in x else: x" ""
+      "The identifier x, defined at <let_x_2_else, 1:27-1:28>, shadows one defined at \
+       <let_x_2_else, 1:4-1:5";
     t "let_print_x" "let x = print(4) in print(x)" "" "4\n4\n4";
     t "let_printx_printy" "let x = print(4), y = 3 in print(y)" "" "4\n3\n3";
     t "let_printx_print_result" "let x = print(4), y = print(3) in print(y)" "" "4\n3\n3\n3";
@@ -152,8 +156,7 @@ let suite_misc =
     t "let1_bind_true" "let tru = true in tru" "" "true" ]
 ;;
 
-let unit_test_suite = "unit_tests" >::: oom 
-
+let unit_test_suite = "unit_tests" >::: oom
 
 (* pair_tests @ input @ suite_misc *)
 
@@ -200,11 +203,10 @@ let suite_print =
 
 let suite_lambda =
   "suite_lambda"
-  >::: [ (* note that we don't support nullary lambdas *)
-         tvg "lambda_identity" "let identity = (lambda (x): x) in identity(3)" "" "3";
+  >::: [ tvg "lambda_identity" "let identity = (lambda (x): x) in identity(3)" "" "3";
          tvg "lambda_tuple_arg" "(lambda (x): x[3])((1, 2, 3, 4))" "" "4";
          tvg "decl_identity" "def identity(x): x\n identity(3)" "" "3";
-          tvg "lambda_two_arg1" "let first = (lambda (x, y): x) in first(3, 4)" "" "3";
+         tvg "lambda_two_arg1" "let first = (lambda (x, y): x) in first(3, 4)" "" "3";
          tvg "lambda_two_arg2" "let second = (lambda (x, y): y) in second(3, 4)" "" "4";
          tvg "lambda_three_arg1" "let first = (lambda (x, y, z): x) in first(3, 4, 5)" "" "3";
          tvg "lambda_three_arg2" "let second = (lambda (x, y, z): y) in second(3, 4, 5)" "" "4";
@@ -217,6 +219,15 @@ let suite_lambda =
          tvg "decl_basic" "def foo(x): x\n foo(3)" "" "3";
          tvg "fxn_calls_fxn" "def foo(x): x\n def bar(y): foo(y)\n bar(3)" "" "3";
          tvg "complex_lambda" "let foo = (lambda (x): (lambda (y): x)) in foo(5)(17)" "" "5";
+         tvg "call_nested_lambda1"
+           "let z = 3, foo = \n\
+           \    (lambda (x, y): \n\
+           \        (lambda (a): a + z)(x)\n\
+           \    ) in \n\
+           \     foo(2, 4)"
+           "" "5";
+         tvg "call_nested_lambda2" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" ""
+           "5";
          (* main calls decl which gets lambda *)
          tvg "given_test" "def foo(w, x, y, z): (lambda (a): a + x + z)\n foo(1, 2, 3, 4)(5)" ""
            "11";
@@ -281,10 +292,7 @@ let suite_lambda =
          terr "lambda_undef_free_var1" "let foo = (lambda(y): y + x) in foo(9)" ""
            "The identifier x, used at <lambda_undef_free_var1, 1:26-1:27>, is not in scope";
          terr "lambda_undef_free_var2" "let x = 5 in let foo = (lambda(y): y + x + z) in foo(9)" ""
-           "The identifier z, used at <lambda_undef_free_var2, 1:43-1:44>, is not in scope"  
-           
-           
-           ]
+           "The identifier z, used at <lambda_undef_free_var2, 1:43-1:44>, is not in scope" ]
 ;;
 
 let suite_tuple =
@@ -355,7 +363,7 @@ let suite_tuple =
            \      let three3 = three[2] := 3 in \n\
            \      three"
            "" "(1, 2, 3)";
-          (* TODO: FIX ME*)
+         (* TODO: FIX ME*)
          t "settuple_3index_returnindex0"
            "let three  = (0, 0, 0) in\n\
            \      let three1 = three[0] := 1 in\n\
@@ -397,8 +405,8 @@ let suite_tuple =
          t "desturcturing_sublists_basecase" "let t = (1, ((2, 3), 4)) in let (x, (y, z)) = t in x"
            "" "1";
          t "destructuring_op_on_subexpr"
-           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12"; 
-          t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
+           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12";
+         t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
            "3";
          t "destructuring_func_args_multiple"
            "def addpairs((x1, y1), (x2, y2)): x1 + y1 + x2 + y2\n addpairs((1, 2), (3, 4))" "" "10";
@@ -413,7 +421,7 @@ let suite_tuple =
          t "nested_unpack" "let ((a, b), c, d) = ((1, 2), 3, 4) in b" "" "2";
          (* passing in tuples as func param *)
          t "tuple_is_arg1" "def get_first(y): y[0]\n get_first((1, 2))" "" "1";
-         t "tuple_is_arg2" "def get_second(y): y[1]\n get_second((1, 2))" "" "2"; 
+         t "tuple_is_arg2" "def get_second(y): y[1]\n get_second((1, 2))" "" "2";
          t "tuple_is_arg3" "(lambda (x, y): (x[0], y[0]))((1, 2), (3, 4, 5))" "" "(1, 3)";
          t "tuple_is_return_Value" "def make_tuple(x, y): (x, y)\n make_tuple(2, 3)" "" "(2, 3)";
          (* tuple equality *)
@@ -430,9 +438,7 @@ let suite_tuple =
          t "tuple_eq_cycle"
            "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false";
          (* test that tuple evaluation order is left to right *)
-          t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" 
-         
-         ]
+         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ]
 ;;
 
 let suite_gc =
@@ -515,10 +521,7 @@ let suite_prim1 =
          t "not_false" "!(false)" "" "true";
          t "not_double_false" "!(!(false))" "" "false";
          t "not_double_true" "!(!(true))" "" "true";
-         terr "not_error_number" "!(100)" "" "Error: logic expected a boolean, got 100"
-         
-         
-         ]
+         terr "not_error_number" "!(100)" "" "Error: logic expected a boolean, got 100" ]
 ;;
 
 let suite_prim2 =
@@ -663,10 +666,7 @@ let suite_if =
          (* terr "if_cond_lambda" "if ((lambda (x): x)): true else: false" ""
            "if expected a boolean, got <function: arity 1, free vars 0>"; *)
          terr "if_cond_tuple" "if ((2, 3)): true else: false" "" "if expected a boolean, got (2, 3)";
-         terr "if_cond_nil" "if (nil): true else: false" "" "if expected a boolean, got nil" 
-          
-          
-          ]
+         terr "if_cond_nil" "if (nil): true else: false" "" "if expected a boolean, got nil" ]
 ;;
 
 let suite_well_formed =
@@ -832,57 +832,29 @@ let broken_suite =
            "(0, 1, (2, 3))\n(0, 1, (2, (3, 4)))" ]
 ;;
 
-(* FIXME: broken suites
-
-broken_suite
-suite_gc
-input_file_test_suite ()
-*)
-
-let temp_suite = "temp_suite" >::: [
-  (* t "let_two_lambdas1" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" "" "5"; *)
-
-
-  (* t "let_two_lambdas2" "let z = 3, foo = 
-    (lambda (x, y): 
-        (lambda (a): a + z)(x)
-    ) in 
-     foo(2, 4)" "" "5";
-
-    t "lambda_reg_reuse" "let foo = (lambda (x): let y = x + 1 in let z = y + x in z) in let bar = (lambda (x): let y = x + 1 in let z = y + x in z) in print(foo(4)); bar(4)" "" "9\n9"; *)
-    t "lambda_recursion"
-           "let rec countdown = (lambda (t): if t == 0: 0 else: countdown(print(t - 1))) in \
-            countdown(5)"
-           "" "4\n3\n2\n1\n0\n0";
-]
-
-(*
-
-(* BROKEN FOR AMANDA???? *)
-
-         tvg "lambda_recursion"
-           "let rec countdown = (lambda (t): if t == 0: 0 else: countdown(print(t - 1))) in \
-            countdown(5)"
-           "" "4\n3\n2\n1\n0\n0";
-           
-           *)
+let temp_suite =
+  "temp_suite"
+  >::: [ t "lambda_reg_reuse"
+           "let foo = (lambda (x): let y = x + 1 in let z = y + x in z) in let bar = (lambda (x): \
+            let y = x + 1 in let z = y + x in z) in print(foo(4)); bar(4)"
+           "" "9\n9" ]
+;;
 
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ temp_suite
-           (* suite_lambda;
-     unit_test_suite;
+    >::: [ (* WORKING *)
+           (* unit_test_suite;
            suite_print;
            suite_function;
            suite_well_formed;
            suite_if;
-           suite_lambda; 
-            suite_prim1;
-           suite_prim2; 
-           suite_if;
-           suite_tuple;
+           suite_lambda;
+           suite_prim1;
+           suite_prim2;
            suite_equal;
-           suite_check_type  *)
-         ] )
+           suite_check_type;
+           input_file_test_suite () *)
+           (* TODO: BROKEN *)
+           broken_suite suite_gc ] )
 ;;

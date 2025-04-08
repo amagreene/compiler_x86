@@ -15,6 +15,6 @@ in
     print(x);
     print(y);
     print(z);
-  let b = (700,) in
-    a[1] := b[0];
+  let d = (700,) in
+    a[1] := d[0];
     a
