@@ -216,13 +216,13 @@ void printHelp(FILE *out, SNAKEVAL val) {
 
 
 SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) {
-  printf("RSP: %#018llx\t==>  ", (uint64_t)rsp); fflush(stdout);
+  printf("RSP: %#018lx\t==>  ", (uint64_t)rsp); fflush(stdout);
   printHelp(stdout, *rsp); fflush(stdout);
-  printf("\nRBP: %#018llx\t==>  ", (uint64_t)rbp); fflush(stdout);
+  printf("\nRBP: %#018lx\t==>  ", (uint64_t)rbp); fflush(stdout);
   printHelp(stdout, *rbp); fflush(stdout);
-  printf("\n(difference: %llu)\n", (uint64_t)(rsp - rbp)); fflush(stdout);
+  printf("\n(difference: %lu)\n", (uint64_t)(rsp - rbp)); fflush(stdout);
   printHelp(stdout, *rbp); fflush(stdout);
-  printf("\n(difference w. stack_bottom: %llu)\n", (uint64_t)(rsp - STACK_BOTTOM)); fflush(stdout);
+  printf("\n(difference w. stack_bottom: %lu)\n", (uint64_t)(rsp - STACK_BOTTOM)); fflush(stdout);
   // printf("Requested return val: %#018lx\t==> ", (uint64_t)val); fflush(stdout);
   // printHelp(stdout, val); fflush(stdout);
   // printf("\n"); fflush(stdout);
@@ -235,7 +235,7 @@ SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) {
   } else {
     for (uint64_t* cur = rsp; cur < STACK_BOTTOM + 3; cur++) {
       if (cur == STACK_BOTTOM) {
-        printf("BOT %#018llx: %#018llx\t==>  old rbp\n", (uint64_t)cur, *cur); fflush(stdout);
+        printf("BOT %#018lx: %#018llx\t==>  old rbp\n", (uint64_t)cur, *cur); fflush(stdout);
       } else if (cur == rbp) {
         printf("RBP %#018llx: %#018llx\t==>  old rbp\n", (uint64_t)cur, *cur); fflush(stdout);
       } else if (cur == origRsp) {
