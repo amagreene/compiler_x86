@@ -57,6 +57,7 @@ uint64_t* HEAP_END;
 
 SNAKEVAL set_stack_bottom(uint64_t* stack_bottom) {
   STACK_BOTTOM = stack_bottom;
+  // printf("\nStack Bottom: %#018llx\t==>  ", (uint64_t)STACK_BOTTOM); fflush(stdout); 
   return 0;
 }
 
@@ -141,7 +142,7 @@ void printHelp(FILE *out, SNAKEVAL val) {
     fprintf(out, "nil");
   }
   else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    fprintf(out, "%lld", ((int64_t)val) >> 1);
+    fprintf(out, "%ld", ((int64_t)val) >> 1);
   }
   else if(val == BOOL_TRUE) {
     fprintf(out, "true");
@@ -151,7 +152,7 @@ void printHelp(FILE *out, SNAKEVAL val) {
   }
   else if ((val & CLOSURE_TAG_MASK) == CLOSURE_TAG) {
     uint64_t* addr = (uint64_t*)(val - CLOSURE_TAG);
-    fprintf(out, "<function: arity %llu, free vars %llu>", addr[0] / 2, addr[2] / 2);
+    fprintf(out, "<function: arity %lu, free vars %lu>", addr[0] / 2, addr[2] / 2);
     // some of this commented-out code may be useful for debugging purposes
 
     /* fprintf(out, "\nClosed-over values:\n"); */
@@ -209,7 +210,7 @@ void printHelp(FILE *out, SNAKEVAL val) {
     *(addr) = len * 2; // length is encoded
   }
   else {
-    fprintf(out, "Unknown value: %#018llx", val);
+    fprintf(out, "Unknown value: %#018lx", val);
   }
 }
 
@@ -220,6 +221,8 @@ SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) {
   printf("\nRBP: %#018llx\t==>  ", (uint64_t)rbp); fflush(stdout);
   printHelp(stdout, *rbp); fflush(stdout);
   printf("\n(difference: %llu)\n", (uint64_t)(rsp - rbp)); fflush(stdout);
+  printHelp(stdout, *rbp); fflush(stdout);
+  printf("\n(difference w. stack_bottom: %llu)\n", (uint64_t)(rsp - STACK_BOTTOM)); fflush(stdout);
   // printf("Requested return val: %#018lx\t==> ", (uint64_t)val); fflush(stdout);
   // printHelp(stdout, val); fflush(stdout);
   // printf("\n"); fflush(stdout);
@@ -391,7 +394,6 @@ void error(uint64_t code, SNAKEVAL val) {
     Also updates HEAP and HEAP_END to point to the new location of the heap
 */
 uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame, uint64_t* cur_stack_top) {
-  printf("ESTOY AQUI");
   uint64_t* new_heap = (uint64_t*)calloc(HEAP_SIZE + 15, sizeof(uint64_t));
   uint64_t* old_heap = HEAP;
   uint64_t* old_heap_end = HEAP_END;
@@ -399,6 +401,8 @@ uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame
   uint64_t* new_r15 = (uint64_t*)(((uint64_t)new_heap + 15) & ~0xF);
   uint64_t* new_heap_end = new_r15 + HEAP_SIZE;
 
+  // printf("printing old heap!!");
+  // naive_print_heap(old_heap, old_heap_end);
   FROM_S = (uint64_t*)(((uint64_t)HEAP + 15) & ~0xF);
   FROM_E = HEAP_END;
   TO_S = new_r15;
@@ -433,10 +437,11 @@ uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame
     if (new_heap != NULL) free(new_heap);
     exit(ERR_OUT_OF_MEMORY);
   } else {
-    naive_print_heap(new_r15, new_r15);
+    // naive_print_heap(new_r15, new_r15);
     return new_r15;
   }
-  naive_print_heap(new_r15, new_r15);
+  // naive_print_heap(new_r15, new_r15);
+  // printf("\n");
   return new_r15;
 }
 

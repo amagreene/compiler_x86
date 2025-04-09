@@ -30,8 +30,9 @@ extern uint64_t BOOL_TRUE;
 
 void naive_print_heap(uint64_t* heap, uint64_t* heap_end) {
   for(uint64_t i = 0; i < 20; i += 1) {
-    printf("  %llu/%p: %p (%llu)\n", i, (heap + i), (uint64_t*)(*(heap + i)), *(heap + i));
+    printf("  %lu/%p: %p (%lu)\n", i, (heap + i), (uint64_t*)(*(heap + i)), *(heap + i));
   }
+  printf("\n");
 }
 
 

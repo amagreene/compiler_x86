@@ -1493,38 +1493,42 @@ let rec replicate x i =
 
 and reserve size tag =
   let ok = sprintf "$memcheck_%d" tag in
+  (* compile_cexpr (CPrim1 (PrintStack, ImmNum (3L, tag), tag)) [] [] 0 false
+  @ *)
   [ ILineComment "ABOUT TO GARBAGE COLLECT";
-    IInstrComment
-      (* in our implementation, end of heap is stored at the end *)
-      (IMov (Reg RAX, RegOffset (0, RSP)), sprintf "Reserving %d words" (size / word_size));
-    IMov (Reg scratch_reg, Const (Int64.of_int size));
-    IAdd (Reg scratch_reg, Reg heap_reg);
-    ICmp (Reg scratch_reg, Reg RAX);
-    IJge (Label ok) ] @
+    IMov (Reg R11, Const size);
+    IAdd (Reg R11, Reg heap_reg);
+    IMov (Reg R10, RegOffset (0, RSP));
+    ICmp (Reg R11, Reg R10);
+    IMov (Reg RSI, Const 500000000L);
+    IJg (Label err_out_of_memory) ]
   (* Pushing values in color registers onto the stack so that they are garbage collected as well *)
-  [IPush (Reg R12); 
-   IPush (Reg R13); 
-   IPush (Reg R14);
-   IPush (Reg RBX); ]
+  @ [ ISub (Reg RSP, Const 32L);
+      IMov (RegOffset (0, RSP), Reg R12);
+      IMov (RegOffset (1, RSP), Reg R13);
+      IMov (RegOffset (2, RSP), Reg R14);
+      IMov (RegOffset (3, RSP), Reg RBX) ]
   @ native_call (Label "?try_gc")
       [ Sized (QWORD_PTR, Reg heap_reg);
         (* alloc_ptr in C *)
-        Sized (QWORD_PTR, Const (Int64.of_int size));
+        Sized (QWORD_PTR, Const size);
         (* bytes_needed in C *)
         Sized (QWORD_PTR, Reg RBP);
         (* first_frame in C *)
         Sized (QWORD_PTR, Reg RSP) (* stack_top in C *) ]
+  @ [ IMov (Reg R12, RegOffset (0, RSP));
+      IMov (Reg R13, RegOffset (1, RSP));
+      IMov (Reg R14, RegOffset (2, RSP));
+      IMov (Reg RBX, RegOffset (3, RSP));
+      IAdd (Reg RSP, Const 32L) ]
   @ [ IInstrComment
         ( IMov (Reg heap_reg, Reg RAX),
           "assume gc success if returning here, so RAX holds the new heap_reg value" );
       IMov (Reg scratch_reg, RelLabel heap_end_label);
       IMov (RegOffset (0, RSP), Reg scratch_reg);
-        (* Pushing values in color registers onto the stack so that they are garbage collected as well *)
-      IPop (Reg RBX); 
-      IPop (Reg R14); 
-      IPop (Reg R13);
-      IPop (Reg R12);
+      (* Pushing values in color registers onto the stack so that they are garbage collected as well *)
       ILabel ok ]
+(* @ compile_cexpr (CPrim1 (PrintStack, ImmNum (3L, tag), tag)) [] [] 0 false *)
 
 (* IMPLEMENT THIS FROM YOUR PREVIOUS ASSIGNMENT *)
 (* Additionally, you are provided an initial environment of values that you may want to
@@ -1657,7 +1661,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let valid_env = new_env @ lambda_env in
       let total_heap_alignment = (4 + num_free_vars + padding) * word_size in
-      let garbage_collection = reserve total_heap_alignment lambda_tag in
+      let garbage_collection = reserve heap_addition lambda_tag in
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
       let align_stack =
         if var_count mod 2 = 1 then
@@ -1805,11 +1809,11 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg RDI, Const 1L);
             IMov (Reg RSI, Reg RSP);
             IMov (Reg scratch_reg, Reg RBP);
-            IAdd (Reg scratch_reg, Const 16L);
+            (* IAdd (Reg scratch_reg, Const 16L); *)
             IMov (Reg RDX, Reg scratch_reg);
             IMov (Reg RCX, Const 0L);
-            IMov (Reg scratch_reg, RegOffset (0, RSP));
-            ICall (Label "print_stack") ] )
+            (* IMov (Reg scratch_reg, RegOffset (0, RSP)); *)
+            ICall (Label "?print_stack") ] )
   | CPrim2 (op, expr1, expr2, tag) -> (
       let type_error_msg =
         match op with
@@ -2013,7 +2017,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             (current_instr @ new_mov_instr, index + 1) )
           ([], 1) tuple_values
       in
-      let garbage_collection = reserve total_moving t_tag in 
+      let garbage_collection = reserve (Int64.of_int total_moving) t_tag in
       let checking_out_of_mem =
         [ ILineComment "making tuple!!";
           ILineComment "checking for out of memory";
@@ -2156,7 +2160,7 @@ and native_call label (args : arg list) =
     else
       []
   in
-  [IMov (Reg RDI, Const 1234567890L); ICall (Label "?print")] @ setup @ [ICall label] @ teardown
+  setup @ [ICall label] @ teardown
 
 (* TODO: delete call if we don't end up using it *)
 (* UPDATE THIS TO HANDLE FIRST-CLASS FUNCTIONS AS NEEDED -- THIS CODE WILL NOT WORK AS WRITTEN *)
@@ -2303,14 +2307,21 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
             ( IAnd (Sized (QWORD_PTR, Reg heap_reg), Reg scratch_reg),
               "by adding no more than 15 to it" ) ]
       in
-      let set_stack_bottom =
+      let set_heap_bottom =
         [ ILineComment "putting address of heap end at top of stack (RSP + 0)";
           IMov (Reg scratch_reg, Reg RSI);
           IMul (Reg scratch_reg, Const 8L);
           IAdd (Reg scratch_reg, Reg RDI);
           IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Reg scratch_reg) ]
       in
-      let main = prologue @ set_stack_bottom @ heap_start @ comp_main @ epilogue in
+      let set_stack_bottom =
+        [ ILineComment "saving the bottom of the stack";
+          IMov (Reg RDI, Reg RBP);
+          ICall (Label "?set_stack_bottom") ]
+      in
+      let main =
+        prologue @ set_stack_bottom @ set_heap_bottom @ heap_start @ comp_main @ epilogue
+      in
       sprintf "%s%s%s\n" prelude (to_asm main) suffix
 ;;
 

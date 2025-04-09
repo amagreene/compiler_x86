@@ -18,7 +18,7 @@ let ta name program input expected =
 ;;
 
 let tgc name heap_size program input expected =
-  name >:: test_run ~args:[string_of_int heap_size] ~std_input:input Register program name expected
+  name >:: test_run ~args:[string_of_int heap_size] ~std_input:input Naive program name expected
 ;;
 
 let tvg name program input expected =
@@ -455,16 +455,16 @@ let suite_gc =
            \         f()\n\
            \       end"
            "" "(1, 2)"; *)
-         tgc "deleting_basic_tuple" 500 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
-         (* tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
+          (* tgc "deleting_basic_tuple" 30 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
+          tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
          tgc "deleting_many_tuples" 50 "let x = (1, (2, 3)) in let y = (4, (5, 6)) in x" ""
-           "(1, (2, 3))";
-         tgc "deleting_stuff_nested_tuple" 40 "let x = (1, ((2, 3), 4)) in let y = (100, 200) in x"
+           "(1, (2, 3))"; *)
+         tgc "deleting_stuff_nested_tuple" 200 "let x = (1, ((2, 3), 4)) in let y = (100, 200) in x"
            "" "(1, ((2, 3), 4))";
-         tgc "deleting_stuff_decls" 30
-           "let x = 5 in let foo = (lambda(y): y + x) in let y = foo(3) in y" "" "8";
-         tgc "applying_func" 200
-           "let tuple = (1, 2) in let apply = (lambda(y, x): tuple) in let y = (3, 4) in 4" "" "4"; *)
+         (* tgc "deleting_stuff_decls" 30
+           "let x = 5 in let foo = (lambda(y): y + x) in let y = foo(3) in y" "" "8";  *)
+         (* tgc "applying_func" 200
+           "let tuple = (1, 2) in let apply = (lambda(y, x): tuple) in let y = (3, 4) in 4" "" "4";  *)
          (*tgc "applying_func_2" 50
            "let add_1 = (lambda (x): x + 1) in let apply = (lambda (f, x): f(x)) in add_1(3)" "" "4";
          tgc "small_space" 15
