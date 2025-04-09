@@ -401,8 +401,8 @@ uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame
   uint64_t* new_r15 = (uint64_t*)(((uint64_t)new_heap + 15) & ~0xF);
   uint64_t* new_heap_end = new_r15 + HEAP_SIZE;
 
-  // printf("printing old heap!!");
-  // naive_print_heap(old_heap, old_heap_end);
+  printf("printing old heap!!");
+  naive_print_heap(old_heap, old_heap_end);
   FROM_S = (uint64_t*)(((uint64_t)HEAP + 15) & ~0xF);
   FROM_E = HEAP_END;
   TO_S = new_r15;
@@ -437,11 +437,12 @@ uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t bytes_needed, uint64_t* cur_frame
     if (new_heap != NULL) free(new_heap);
     exit(ERR_OUT_OF_MEMORY);
   } else {
-    // naive_print_heap(new_r15, new_r15);
+    naive_print_heap(HEAP, HEAP);
+    printf("\n");
     return new_r15;
   }
-  // naive_print_heap(new_r15, new_r15);
-  // printf("\n");
+  naive_print_heap(HEAP, HEAP);
+  printf("\n");
   return new_r15;
 }
 

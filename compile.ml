@@ -1625,7 +1625,13 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         else
           0
       in
-      let heap_addition = Int64.of_int ((4 + num_free_vars + padding) * word_size) in
+      (* let padding_value =
+        if num_free_vars mod 2 = 1 then
+          51966
+        else
+          0
+      in *)
+      let heap_addition = Int64.of_int ((3 + num_free_vars + padding) * word_size) in
       let move_args_into_closure_instr =
         List.concat
           (List.mapi
@@ -1660,7 +1666,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ([], 3, -1, []) free_variables
       in
       let valid_env = new_env @ lambda_env in
-      let total_heap_alignment = (4 + num_free_vars + padding) * word_size in
+      let total_heap_alignment = (3 + num_free_vars + padding) * word_size in
       let garbage_collection = reserve heap_addition lambda_tag in
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
       let align_stack =
@@ -1711,6 +1717,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IMov (Reg RAX, Reg heap_reg);
           IAdd (Reg RAX, Const closure_tag);
           IAdd (Reg heap_reg, Const (Int64.of_int total_heap_alignment)) ]
+          (* IAdd (Reg heap_reg, Const (Int64.of_int (3 + num_free_vars))); 
+          IAdd (Reg heap_reg, Const (Int64.of_int padding_value)); ] *)
   | CIf (cond, thn, els, tag) ->
       let then_branch_label = sprintf "then_%d" tag in
       let end_label = sprintf "end_%d" tag in
