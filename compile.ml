@@ -1621,9 +1621,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let num_free_vars = List.length free_variables in
       let padding =
         if num_free_vars mod 2 = 1 then
-          1
-        else
           0
+        else
+          1
       in
       (* let padding_value =
         if num_free_vars mod 2 = 1 then
