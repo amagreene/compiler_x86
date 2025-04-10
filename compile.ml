@@ -591,6 +591,8 @@ let desugar (p : sourcespan program) : sourcespan program =
               let name = gensym "argtup" in
               let newbind = BName (name, false, tag) in
               (newbind, [(a, EId (name, tag), tag)])
+          (* we desugar bblanks into bnames so that we don't lose the register allocation
+          info of assignments within this assignment *)
           | BBlank _ -> (BName (gensym "bblank", false, tag), [])
           | _ -> (a, [])
         in
@@ -670,6 +672,8 @@ let desugar (p : sourcespan program) : sourcespan program =
           | BTuple (_, btag) ->
               let newparam = gensym "tuparg" in
               (BName (newparam, false, btag), helpBE (bind, EId (newparam, btag), btag))
+          (* we desugar bblanks into bnames so that we don't lose the register allocation
+          info of assignments within this assignment *)
           | BBlank btag -> (BName (gensym "bblank", false, btag), [])
           | _ -> (bind, [])
         in
