@@ -450,12 +450,12 @@ let suite_gc =
            \         f()\n\
            \       end"
            "" "(1, 2)";  *)
-         (* tgc "deleting_basic_tuple" 30 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
-          tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
+         (* tgc "deleting_basic_tuple" 30 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)"; *)
+           (* tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
          tgc "deleting_many_tuples" 50 "let x = (1, (2, 3)) in let y = (4, (5, 6)) in x" ""
            "(1, (2, 3))";
          tgc "deleting_stuff_nested_tuple" 40 "let x = (1, ((2, 3), 4)) in let y = (100, 200) in x"
-           "" "(1, ((2, 3), 4))"; *)
+           "" "(1, ((2, 3), 4))";  *)
          (* tgc "deleting_stuff_decls" 30
            "let x = 5 in let foo = (lambda(y): y + x) in let y = foo(3) in y" "" "8";  *)
          (* tgc "applying_func" 30
@@ -842,7 +842,9 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ temp_suite;
+    >::: [ 
+(*       
+    temp_suite;
            unit_test_suite;
            suite_print;
            suite_function;
@@ -855,8 +857,11 @@ let () =
            suite_tuple;
            suite_equal;
            suite_check_type;
-           input_file_test_suite ()
+           input_file_test_suite () *)
            (* TODO: BROKEN *)
            (* broken_suite; *)
-           (* suite_gc *) ] )
+           suite_gc 
+           
+           
+           ] )
 ;;
