@@ -1043,8 +1043,6 @@ let naive_stack_allocation (prog : tag aprogram) : tag aprogram * arg name_envt 
 
 (* IMPLEMENT THIS FROM YOUR PREVIOUS ASSIGNMENT *)
 
-(* Finds the set of free variables and live variables in the given aexpr *)
-(* FREE VARIABLES --> First Set, LIVE VARIABLES --> Second set*)
 (* Finds the set of free variables in the given aexpr *)
 let free_vars (e : 'a aexpr) : StringSet.t =
   let rec immexpr_free_vars (e : 'a immexpr) (bound_vars : StringSet.t) : StringSet.t =
@@ -1122,7 +1120,7 @@ let free_vars (e : 'a aexpr) : StringSet.t =
   aexpr_free_vars e StringSet.empty
 ;;
 
-(* FREE VARIABLES --> First Set, LIVE VARIABLES --> Second set*)
+(* caches the free variables for every expression in the a program as part of the 'a information *)
 let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
   let rec immexpr_free_vars_cache (e : 'a immexpr) : (StringSet.t * tag) immexpr =
     let free_set = free_vars (ACExpr (CImmExpr e)) in
@@ -1224,7 +1222,7 @@ type freevars = StringSet.t
 
 type livevars = StringSet.t
 
-(* output is new set of live vars (live_out) and new graph *)
+(* Outputs the set of Live Out variables and the resulting graph of the given aexpr *)
 let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
   let rec interfere_immexpr
       (e : (freevars * tag) immexpr)
@@ -1242,63 +1240,37 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         let thn_live_out, thn_graph = interfere_aexpr thn live_out els_graph in
         interfere_immexpr cond (StringSet.union els_live_out thn_live_out) thn_graph
     | CLambda (args, body, (_, _)) ->
-        (* We want the arguments to remain being accessed from RBP *)
         let live_in_body = StringSet.union live_out (StringSet.of_list args) in
         interfere_aexpr body live_in_body current_graph
     | CApp (_, _, _, (fv, _)) ->
-        (* Printf.printf "in body: "; *)
-        (* (StringSet.iter print_endline live_out); *)
         let live_in = StringSet.union fv live_out in
-        (* Printf.printf "Free_variables during function application: ";
-        StringSet.iter (fun s -> Printf.printf "%s " s) live_in;
-        Printf.printf "\n"; *)
         let new_graph = make_interconnected_graph current_graph live_in in
-        (* Printf.printf "Function application graph: %s\n" (string_of_graph new_graph); *)
         (live_in, new_graph)
     | CPrim1 (_, _, (fv, _))
      |CPrim2 (_, _, _, (fv, _))
      |CTuple (_, (fv, _))
      |CGetItem (_, _, (fv, _))
      |CSetItem (_, _, _, (fv, _)) ->
-        (* Printf.printf "in body: "; *)
-        (* (StringSet.iter print_endline live_out); *)
         let live_in = StringSet.union fv live_out in
-        (* Printf.printf "with free_variables: ";
-        (StringSet.iter print_endline live_in); *)
         let new_graph = make_interconnected_graph current_graph live_in in
-        (* Printf.printf "BODY GRAPH: %s\n" (string_of_graph new_graph); *)
         (live_in, new_graph)
     | CImmExpr immexpr -> interfere_immexpr immexpr live_out current_graph
-  (* helper for ANF expressions *)
   and interfere_aexpr (e : (freevars * tag) aexpr) (live_out : livevars) (current_graph : grapht) :
       livevars * grapht =
     match e with
     | ASeq (expr1, expr2, _) ->
-        (* Printf.printf "in a sequence!!\n"; *)
         let expr2_live_out, expr2_graph = interfere_aexpr expr2 live_out current_graph in
         interfere_cexpr expr1 expr2_live_out expr2_graph
     | ALet (id, assign_val, body, _) ->
-        (* TODO: document the case the zack talked about that explains we why do the set removal *)
-        (* Printf.printf "creating graph for let binding\n";
-        Printf.printf "id is: %s\n" id;   *)
         let new_set = StringSet.add id live_out in
-        (* Printf.printf "before body: ";
-        (StringSet.iter print_endline new_set); *)
         let body_live_out, body_graph = interfere_aexpr body new_set current_graph in
-        (* Printf.printf "after body: ";
-        (StringSet.iter print_endline body_live_out); *)
-        (* Printf.printf "%s\n" (string_of_graph body_graph);  *)
         let body_without_assign = StringSet.remove id body_live_out in
         let assign_live_out, assign_graph =
           interfere_cexpr assign_val body_without_assign body_graph
         in
-        (* Printf.printf "after assign: ";
-        Printf.printf "%s\n" (string_of_graph assign_graph);  *)
         (StringSet.remove id assign_live_out, assign_graph)
-    | ALetRec (bindings, body, (free_vars, _)) ->
-        (* Printf.printf("ESTOY AQUI\n"); *)
+    | ALetRec (bindings, body, _) ->
         let fun_names = StringSet.of_list (List.map (fun (name, _) -> name) bindings) in
-        (* TODO: look at notes again because we might not want to recur into body *)
         let body_live_out, body_graph =
           interfere_aexpr body (StringSet.union fun_names live_out) current_graph
         in
@@ -1309,21 +1281,16 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
             (body_live_out, body_graph) bindings
         in
         (assign_live_out, assign_graph)
-        (* in
-        let body_live_out = (StringSet.diff assign_live_out fun_names, assign_graph) in
-        let assign_live_out, assign_graph = interfere_cexpr assign_val body_live_out body_graph
-        in
-        (StringSet.remove id assign_live_out, assign_graph) *)
     | ACExpr cexpr -> interfere_cexpr cexpr live_out current_graph
   in
   let vars, g = interfere_aexpr e StringSet.empty Graph.empty in
-  (* Printf.printf "%s\n" (string_of_graph g);
-  Printf.printf "calling interfere\n"; *)
   (vars, g)
 ;;
 
+(* given an existing graph and an inital environment, creates a new environment of
+   variable names to registers  *)
 let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
-  (* helper for composite expressions *)
+  (* finds the node in the graph with the smallest number of neighbors *)
   let rec find_smallest
       (graph : grapht)
       (vertices : string list)
@@ -1338,6 +1305,8 @@ let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
           (total_neighbors, x)
         else
           find_smallest graph xs current_smallest_size current_smallest_node
+  (* generates the worklist of nodes in a given graph, by recursively finding the 
+     smallest node in the graph until no nodes are left *)
   and generate_worklist (g : grapht) (workstack : string list) : string list =
     let all_vertices = get_vertices g in
     if List.length all_vertices == 0 then
@@ -1349,6 +1318,9 @@ let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
       let new_graph = remove_node g smallest_vertex in
       let new_workstack = smallest_vertex :: workstack in
       generate_worklist new_graph new_workstack
+  (* colors a node in the graph so that it does not have the same "color" as any of its neighbors
+     Appends that node and its coloring to the env of current colorings. If no register is available, 
+     uses an off-set from RSP *)
   and color_node (node : string) (g : grapht) (current_colorings : arg name_envt) (si : int) :
       int * arg name_envt =
     let all_colors = ArgSet.of_list [Reg R12; Reg R13; Reg R14; Reg RBX] in
@@ -1369,6 +1341,8 @@ let color_graph (g : grapht) (init_env : arg name_envt) : arg name_envt =
     else
       let color = ArgSet.min_elt remaining_colors in
       (si, (node, color) :: current_colorings)
+  (* creates an environment given a worklist of ndoes to color, the graph that they come from, 
+     the current environment, and a starting stack index for when no available registers exist *)
   and create_environment
       (worklist : string list)
       (g : grapht)
@@ -1420,7 +1394,6 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         let assign_env = ns_cexpr assign_value current_closure env_new in
         ns_aexpr body current_closure assign_env
     | ALetRec ((_, assign_value) :: [], body, _) ->
-        (* TODO: should we disallow letrecs with more than 1 binding? *)
         let _, let_rec_graph = interfere e in
         let current_env = find overall_env current_closure in
         let let_rec_env = color_graph let_rec_graph current_env in
@@ -1443,7 +1416,6 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
   | AProgram (main, (_, prog_tag)) ->
       let init_env = [(prog_tag, [])] in
       let main_env = ns_aexpr main prog_tag init_env in
-      (* print_env main_env; *)
       (prog, main_env)
 ;;
 
@@ -1631,7 +1603,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let args_length = List.length args in
       let free_variables_set = free_vars (ACExpr e) in
       let free_variables = StringSet.elements free_variables_set in
-      (* TODO: use live_variables *)
       let num_free_vars = List.length free_variables in
       let padding =
         if num_free_vars mod 2 = 1 then
@@ -2001,7 +1972,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | "input" -> [ICall (Label "?input")]
         | "equal" ->
             let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
-            (* TODO: mov args into RDX, RSI *)
             native_call (Label "?equal") compiled_args
         | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
         )
@@ -2084,7 +2054,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         @ compile_cexpr
             (CPrim2 (Less, index, ImmNum (0L, tag), tag))
             overall_env current_env num_args is_tail
-          (* TODO: CHANGE Error handling so that SetItem and GetItem call different error *)
         @ [ IMov (Reg R11, const_true);
             IMov (Reg RSI, compile_index);
             ICmp (Reg RAX, Reg R11);
@@ -2180,29 +2149,6 @@ and native_call label (args : arg list) =
   in
   setup @ [ICall label] @ teardown
 
-(* TODO: delete call if we don't end up using it *)
-(* UPDATE THIS TO HANDLE FIRST-CLASS FUNCTIONS AS NEEDED -- THIS CODE WILL NOT WORK AS WRITTEN *)
-and call (closure : arg) args =
-  let setup =
-    List.rev_map
-      (fun arg ->
-        match arg with
-        | Sized _ -> IPush arg
-        | _ -> IPush (Sized (DWORD_PTR, arg)) )
-      args
-  in
-  let teardown =
-    let len = List.length args in
-    if len = 0 then
-      []
-    else
-      [ IInstrComment
-          ( IAdd (Reg RSP, Const (Int64.of_int (word_size * len))),
-            sprintf "Popping %d arguments" len ) ]
-  in
-  setup @ [ICall closure] @ teardown
-;;
-
 (* This function can be used to take the native functions and produce DFuns whose bodies
    simply contain an EApp (with a Native call_type) to that native function.  Then,
    your existing compilation can turn these DFuns into ELambdas, which can then be called
@@ -2271,7 +2217,6 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
        %s:%s\n\
        %s:%s\n"
       err_cmp_not_num
-      (* TODO: does "error" need a question mark? *)
       (to_asm (native_call (Label "?error") [Const err_COMP_NOT_NUM; Reg RSI]))
       err_arith_not_num
       (to_asm (native_call (Label "?error") [Const err_ARITH_NOT_NUM; Reg RSI]))
