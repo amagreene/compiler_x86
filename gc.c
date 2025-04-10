@@ -111,6 +111,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     uint64_t closure_free_vars = closure_addr[2];
     uint64_t total_closure_size = get_total_closure_size(closure_free_vars);
     size_t heap_allocation_size = total_closure_size * 8;
+    printf("COPYING CLOSURE IN HEAP");
     memcpy(*heap_top, closure_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
@@ -150,6 +151,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     uint64_t tuple_size = (tuple_addr[0] / 2);
     uint64_t total_tuple_size = get_total_tuple_size(tuple_size);
     size_t heap_allocation_size = total_tuple_size * 8;
+    printf("COPYING TUPLE IN HEAP");
     memcpy(*heap_top, tuple_addr, heap_allocation_size);
 
     // update the garter_val_addr with the value of heap_top
@@ -206,6 +208,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     uint64_t closure_free_vars = closure_addr[2];
     uint64_t total_closure_size = get_total_closure_size(closure_free_vars);
     size_t heap_allocation_size = total_closure_size * 8;
+    printf("COPYING CLOSURE");
     memcpy(heap_top, closure_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
@@ -245,6 +248,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     uint64_t tuple_size = (tuple_addr[0] / 2);
     uint64_t total_tuple_size = get_total_tuple_size(tuple_size);
     size_t heap_allocation_size = total_tuple_size * 8;
+    printf("COPYING TUPLE");
     memcpy(heap_top, tuple_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top

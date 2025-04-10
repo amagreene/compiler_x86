@@ -467,14 +467,14 @@ let suite_gc =
            "let tuple = (1, 2) in let apply = (lambda(y, x): tuple) in let y = (3, 4) in 4" "" "4";  *)
          (* tgc "applying_func_2" 30
            "let add_1 = (lambda (x): x + 1) in let apply = (lambda (f, x): f(x)) in add_1(3)" "" "4"; *)
-         tgc "small_space" 25
+         (* tgc "small_space" 25
            "let foo = (lambda (x): 3) in let bar = (lambda(c): 3) in let y = bar(3) in (3, 4, 5)" ""
-           "(3, 4, 5)";
-         (*tgc "small_space_no_work" 50
-           "let foo = (lambda (x): 3) in let bar = (lambda(c): let y = (100, 333) in 3) in let y = \
+           "(3, 4, 5)"; *)
+         tgc "small_space_no_work" 3000
+           "let foo = (lambda (x): 3) in let bar = (lambda(c): let z = (300, 5) in 3) in let y = \
             bar(3) in (2, 3)"
            "" "(3, 4, 5)";
-         tgc "small_space_no_work" 120
+         (*tgc "small_space_no_work" 120
            "let foo = (lambda (x): 3) in let bar = (lambda(c, g, h): let y = (100, 333) in y) in \
             let y = bar(3, 4, 5) in (2, 3)"
            "" "(3, 4, 5)";

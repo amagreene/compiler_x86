@@ -170,7 +170,9 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
+let native_fun_bindings = []
+  
+  (* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
 
@@ -1508,14 +1510,16 @@ and reserve size tag =
       IMov (RegOffset (1, RSP), Reg R13);
       IMov (RegOffset (2, RSP), Reg R14);
       IMov (RegOffset (3, RSP), Reg RBX) ]
-  @ native_call (Label "?try_gc")
+  (* @ 
+  
+  native_call (Label "?try_gc")
       [ Sized (QWORD_PTR, Reg heap_reg);
         (* alloc_ptr in C *)
         Sized (QWORD_PTR, Const size);
         (* bytes_needed in C *)
         Sized (QWORD_PTR, Reg RBP);
         (* first_frame in C *)
-        Sized (QWORD_PTR, Reg RSP) (* stack_top in C *) ]
+        Sized (QWORD_PTR, Reg RSP) (* stack_top in C *) ] *)
   @ [ IMov (Reg R12, RegOffset (0, RSP));
       IMov (Reg R13, RegOffset (1, RSP));
       IMov (Reg R14, RegOffset (2, RSP));
@@ -1667,7 +1671,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let valid_env = new_env @ lambda_env in
       let total_heap_alignment = (3 + num_free_vars + padding) * word_size in
-      let garbage_collection = reserve heap_addition lambda_tag in
+      let garbage_collection = [] in
+        
+        (* reserve heap_addition lambda_tag in *)
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
       let align_stack =
         if var_count mod 2 = 1 then
@@ -2025,7 +2031,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             (current_instr @ new_mov_instr, index + 1) )
           ([], 1) tuple_values
       in
-      let garbage_collection = reserve (Int64.of_int total_moving) t_tag in
+      let garbage_collection = [] in
+        
+        (* reserve (Int64.of_int total_moving) t_tag in *)
       let checking_out_of_mem =
         [ ILineComment "making tuple!!";
           ILineComment "checking for out of memory";
