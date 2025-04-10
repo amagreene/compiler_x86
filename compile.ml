@@ -1675,7 +1675,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let valid_env = new_env @ lambda_env in
       let total_heap_alignment = (3 + num_free_vars + padding) * word_size in
-      let garbage_collection = reserve heap_addition lambda_tag in
+      let garbage_collection = [] in
+         (* reserve heap_addition lambda_tag in *)
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
       let align_stack =
         if var_count mod 2 = 1 then
@@ -2033,7 +2034,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             (current_instr @ new_mov_instr, index + 1) )
           ([], 1) tuple_values
       in
-      let garbage_collection = reserve (Int64.of_int total_moving) t_tag in
+      let garbage_collection = [] in
+         (* reserve (Int64.of_int total_moving) t_tag in *)
       let checking_out_of_mem =
         [ ILineComment "making tuple!!";
           ILineComment "checking for out of memory";
