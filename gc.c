@@ -43,7 +43,7 @@ void naive_print_heap(uint64_t* heap, uint64_t* heap_end) {
     arity: arity of the closure
 */
 int get_total_closure_size(uint64_t arity) {
-  uint64_t cur_heap_alignment = arity + 4; 
+  uint64_t cur_heap_alignment = arity + 3; 
   if (cur_heap_alignment % 2 == 0) {
     return cur_heap_alignment;
   }
@@ -95,12 +95,13 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
   // if it's a closure
   if ((garter_val_addr & CLOSURE_TAG_MASK) == CLOSURE_TAG) {
     // get the closure_addr
+    printf("COPYING CLOSURE IN HEAP\n");
     uint64_t* closure_addr = (uint64_t*)(garter_val_addr - CLOSURE_TAG);
     if (closure_addr == NULL) {
       return garter_val_addr;
     }
 
-    // get the tuple_addr
+    // get the closure_addr
     if ((*closure_addr & FWD_PTR_TAG_MASK) == FWD_PTR_TAG) {
       uint64_t* thing_addr = (uint64_t*)(closure_addr[0] - FWD_PTR_TAG);
       garter_val_addr = (uint64_t)thing_addr | TUPLE_TAG;
@@ -111,7 +112,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     uint64_t closure_free_vars = closure_addr[2];
     uint64_t total_closure_size = get_total_closure_size(closure_free_vars);
     size_t heap_allocation_size = total_closure_size * 8;
-    printf("COPYING CLOSURE IN HEAP");
+    printf("COPYING CLOSURE IN HEAP\n");
     memcpy(*heap_top, closure_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
@@ -134,6 +135,8 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
 
   // if it's a tuple
   else if ((garter_val_addr & TUPLE_TAG_MASK) == TUPLE_TAG) {
+    printf("COPYING TUPLE IN HEAP\n");
+
     // get the tuple_addr
     uint64_t* tuple_addr = (uint64_t*)(garter_val_addr - TUPLE_TAG);
 
@@ -151,7 +154,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     uint64_t tuple_size = (tuple_addr[0] / 2);
     uint64_t total_tuple_size = get_total_tuple_size(tuple_size);
     size_t heap_allocation_size = total_tuple_size * 8;
-    printf("COPYING TUPLE IN HEAP");
+    printf("COPYING TUPLE IN HEAP\n");
     memcpy(*heap_top, tuple_addr, heap_allocation_size);
 
     // update the garter_val_addr with the value of heap_top
@@ -195,7 +198,6 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
  */
 uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
   uint64_t thing_at_garter_addr = *garter_val_addr;
-
   if ((thing_at_garter_addr & CLOSURE_TAG_MASK) == CLOSURE_TAG) {
     // get the closure_addr
     uint64_t* closure_addr = (uint64_t*)(*garter_val_addr - CLOSURE_TAG);
@@ -208,29 +210,50 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     uint64_t closure_free_vars = closure_addr[2];
     uint64_t total_closure_size = get_total_closure_size(closure_free_vars);
     size_t heap_allocation_size = total_closure_size * 8;
-    printf("COPYING CLOSURE");
+    // printf("COPYING CLOSURE\n");
     memcpy(heap_top, closure_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
     *garter_val_addr = (uint64_t)heap_top | CLOSURE_TAG;
+    // printf("printing the new thing in the stack: ");
+    // printHelp(stdout, (uint64_t)*garter_val_addr);
+    // printf("\n");
 
     // replace the value at the old_tuple_heap with a new forwarding pointer to heap_top
     uint64_t new_forwarding_pointer = ((uint64_t)heap_top | FWD_PTR_TAG);
     closure_addr[0] = new_forwarding_pointer;
+    // printf("printing the new thing in the stack: ");
+    // printHelp(stdout, (uint64_t)*garter_val_addr);
+    // printf("\n");
 
     // increment heap_top value
-    heap_top += total_closure_size;
+    heap_top += heap_allocation_size;
 
     // for each item in the tuple at the new location, recursively call copy_if_needed
     uint64_t* new_location = (uint64_t*)(*garter_val_addr - CLOSURE_TAG);
     for (int i = 0; i < closure_free_vars; i++) {
-      uint64_t closure_item = new_location[i + 3];
-      new_location[i + 3] = copy_if_needed_heap_item(closure_item, &heap_top);
+      uint64_t closure_item = new_location[i + 4];
+      new_location[i + 4] = copy_if_needed_heap_item(closure_item, &heap_top);
+      // printf("printing the new thing in the heap: ");
+      // printHelp(stdout, (uint64_t)new_location[i + 4]);
     }
+    // printf("printing the new_location: ");
+    // printHelp(stdout, (uint64_t)new_location);
+    // printf("\n");
+
+    // printf("printing the new thing in the stack: ");
+    // printHelp(stdout, (uint64_t)*garter_val_addr);
+    // printf("\n");
+
+    // printf("printing stack\n");
+    // printStack(0, garter_val_addr, STACK_BOTTOM, 0);
+    // printf("\n");
+    // printf("\n");
+
   }
 
   // if it's a tuple
-  if ((thing_at_garter_addr & TUPLE_TAG_MASK) == TUPLE_TAG) {
+  else if ((thing_at_garter_addr & TUPLE_TAG_MASK) == TUPLE_TAG) {
     // get the tuple_addr
     uint64_t* tuple_addr = (uint64_t*)(*garter_val_addr - TUPLE_TAG);
 
@@ -248,7 +271,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     uint64_t tuple_size = (tuple_addr[0] / 2);
     uint64_t total_tuple_size = get_total_tuple_size(tuple_size);
     size_t heap_allocation_size = total_tuple_size * 8;
-    printf("COPYING TUPLE");
+    // printf("COPYING TUPLE\n");
     memcpy(heap_top, tuple_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
@@ -259,7 +282,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     tuple_addr[0] = new_forwarding_pointer;
 
     // increment heap_top value
-    heap_top += total_tuple_size;
+    heap_top += heap_allocation_size;
 
     // for each item in the tuple at the new location, recursively call copy_if_needed
     uint64_t* new_location = (uint64_t*)(*garter_val_addr - TUPLE_TAG);
@@ -268,6 +291,9 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
       new_location[i] = copy_if_needed_heap_item(tuple_item, &heap_top);
     }
   }
+  // printf("printing the new thing in the stack after everything: ");
+  // printHelp(stdout, (uint64_t)*garter_val_addr);
+  // printf("\n");
   return heap_top;
 }
 
@@ -287,6 +313,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
 uint64_t* gc(uint64_t* bottom_frame, uint64_t* top_frame, uint64_t* top_stack, uint64_t* from_start, uint64_t* from_end, uint64_t* to_start) {
 
   uint64_t* old_top_frame = top_frame;
+  uint64_t* og_top_stack = top_stack;
   do {
     // CAREFULLY CONSIDER: do you need `top_stack + 1`?
     for (uint64_t* cur_word = top_stack + 1; cur_word < top_frame; cur_word++) {
@@ -295,6 +322,10 @@ uint64_t* gc(uint64_t* bottom_frame, uint64_t* top_frame, uint64_t* top_stack, u
       }
       to_start = copy_if_needed(cur_word, to_start);
     }
+    // printf("printing stack after an iteration\n");
+    // printStack(0, og_top_stack, STACK_BOTTOM, 0);
+    // printf("\n");
+    // printf("\n");
     /* Shift to next stack frame:
      * [top_frame] points to the saved RBP, which is the RBP of the next stack frame,
      * [top_frame + 8] is the return address, and
@@ -303,9 +334,12 @@ uint64_t* gc(uint64_t* bottom_frame, uint64_t* top_frame, uint64_t* top_stack, u
     top_stack = top_frame + 2;
     old_top_frame = top_frame;
     top_frame = (uint64_t*)(*top_frame);
-  } while (old_top_frame <= bottom_frame); // Use the old stack frame to decide if there's more GC'ing to do
+  } while (old_top_frame < bottom_frame); // Use the old stack frame to decide if there's more GC'ing to do
   // CAREFULLY CONSIDER: Should this be `<=` or `<`?
-
+  // printf("printing stack before exiting GC\n");
+  // printStack(0, og_top_stack, STACK_BOTTOM, 0);
+  // printf("\n");
+  // printf("\n");
   // after copying and GC'ing all the stack frames, return the new allocation starting point
   return to_start;       
 }

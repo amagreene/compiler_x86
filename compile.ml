@@ -1510,8 +1510,6 @@ let rec replicate x i =
 
 and reserve size tag =
   let ok = sprintf "$memcheck_%d" tag in
-  (* compile_cexpr (CPrim1 (PrintStack, ImmNum (3L, tag), tag)) [] [] 0 false
-  @ *)
   [ ILineComment "ABOUT TO GARBAGE COLLECT";
     IMov (Reg R11, Const size);
     IAdd (Reg R11, Reg heap_reg);
@@ -1525,15 +1523,14 @@ and reserve size tag =
       IMov (RegOffset (1, RSP), Reg R13);
       IMov (RegOffset (2, RSP), Reg R14);
       IMov (RegOffset (3, RSP), Reg RBX) ]
-  @  native_call (Label "?try_gc")
+  @ native_call (Label "?try_gc")
       [ Sized (QWORD_PTR, Reg heap_reg);
         (* alloc_ptr in C *)
         Sized (QWORD_PTR, Const size);
         (* bytes_needed in C *)
         Sized (QWORD_PTR, Reg RBP);
         (* first_frame in C *)
-        Sized (QWORD_PTR, Reg RSP) 
-        (* stack_top in C *) ]
+        Sized (QWORD_PTR, Reg RSP) (* stack_top in C *) ]
   @ [ IMov (Reg R12, RegOffset (0, RSP));
       IMov (Reg R13, RegOffset (1, RSP));
       IMov (Reg R14, RegOffset (2, RSP));
@@ -1546,7 +1543,6 @@ and reserve size tag =
       IMov (RegOffset (0, RSP), Reg scratch_reg);
       (* Pushing values in color registers onto the stack so that they are garbage collected as well *)
       ILabel ok ]
-(* @ compile_cexpr (CPrim1 (PrintStack, ImmNum (3L, tag), tag)) [] [] 0 false *)
 
 (* IMPLEMENT THIS FROM YOUR PREVIOUS ASSIGNMENT *)
 (* Additionally, you are provided an initial environment of values that you may want to
@@ -1679,8 +1675,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let valid_env = new_env @ lambda_env in
       let total_heap_alignment = (3 + num_free_vars + padding) * word_size in
-      let garbage_collection = 
-      reserve heap_addition lambda_tag in
+      let garbage_collection = reserve heap_addition lambda_tag in
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
       let align_stack =
         if var_count mod 2 = 1 then
@@ -2038,8 +2033,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             (current_instr @ new_mov_instr, index + 1) )
           ([], 1) tuple_values
       in
-      let garbage_collection = 
-      reserve (Int64.of_int total_moving) t_tag in
+      let garbage_collection = reserve (Int64.of_int total_moving) t_tag in
       let checking_out_of_mem =
         [ ILineComment "making tuple!!";
           ILineComment "checking for out of memory";
