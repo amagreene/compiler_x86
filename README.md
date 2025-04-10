@@ -26,3 +26,8 @@ and change line 1679 of compile.ml from
 to 
     `let garbage_collection = reserve heap_addition lambda_tag in`
 and run the `suite_gc` set of tests in test.ml.
+
+# Testing
+
+We tested register allocation manually by comparing the assembly and printstack() outputs
+of running tests with naive_stack_allocation and register_allocation.
