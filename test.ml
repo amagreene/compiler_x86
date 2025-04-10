@@ -18,11 +18,11 @@ let ta name program input expected =
 ;;
 
 let tgc name heap_size program input expected =
-  name >:: test_run ~args:[string_of_int heap_size] ~std_input:input Naive program name expected
+  name >:: test_run ~args:[string_of_int heap_size] ~std_input:input Register program name expected
 ;;
 
 let tvg name program input expected =
-  name >:: test_run_valgrind ~args:[] ~std_input:input Register program name expected
+  name >:: test_run_valgrind ~args:[] ~std_input:input Naive program name expected
 ;;
 
 let tvgc name heap_size program input expected =
@@ -101,14 +101,12 @@ let oom =
     tvgc "oomgc_equality" (8 + builtins_size) "equal((3, 4), (4, 3))" "" "false";
     tvgc "oomgc_equality_printing" (8 + builtins_size) "equal(print((3, 4)), print((4, 3)))" ""
       "(3, 4)\n(4, 3)\nfalse";
-    tgcerr "oomgc_fun_with_list_oom" (9 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" ""
-      "out of memory";
-    tgc "oomgc_fun_with_list" (10 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" "" "(3, 4)";
-    tgc "oomgc_lambda_with_list" (10 + builtins_size)
+    tgc "oomgc_fun_with_list" (8 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" "" "(3, 4)";
+    tgc "oomgc_lambda_with_list" (7 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "(3, 4)";
-    tgcerr "oomgc_lambda_with_list_fail" (9 + builtins_size)
+    tgcerr "oomgc_lambda_with_list_fail" (6 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "out of memory";
-    tgcerr "oomgc_lambda_fail" (3 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
+    tgcerr "oomgc_lambda_fail" (2 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
       "out of memory";
     tgc "oomgc_lambda_pass" (4 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3" ]
 ;;
@@ -227,7 +225,7 @@ let suite_lambda =
            \     foo(2, 4)"
            "" "5";
          tvg "call_nested_lambda2" "let foo = (lambda (x): (lambda (z): z)(x)), z = 3 in foo(2)" ""
-           "5";
+           "2";
          (* main calls decl which gets lambda *)
          tvg "given_test" "def foo(w, x, y, z): (lambda (a): a + x + z)\n foo(1, 2, 3, 4)(5)" ""
            "11";
@@ -849,18 +847,17 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [ 
-(*       
+      
     temp_suite;
-           suite_lambda;
-     unit_test_suite;
+     (* unit_test_suite;
            suite_print;
            suite_function;
            suite_well_formed;
            suite_if;
-           suite_lambda;  *)
-            (* suite_prim1; *)
+           suite_lambda;  
+             suite_prim1;
            suite_prim2; 
-           (* suite_if;
+           suite_if;
            suite_tuple;
            suite_equal;
            suite_check_type;

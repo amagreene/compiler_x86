@@ -170,9 +170,7 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = []
-  
-  (* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
+let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
 
@@ -1302,8 +1300,8 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
     | ACExpr cexpr -> interfere_cexpr cexpr live_out current_graph
   in
   let vars, g = interfere_aexpr e StringSet.empty Graph.empty in
-  (* Printf.printf "%s\n" (string_of_graph g); *)
-  (* Printf.printf "calling interfere\n"; *)
+  Printf.printf "%s\n" (string_of_graph g);
+  Printf.printf "calling interfere\n";
   (vars, g)
 ;;
 
@@ -1428,7 +1426,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
   | AProgram (main, (_, prog_tag)) ->
       let init_env = [(prog_tag, [])] in
       let main_env = ns_aexpr main prog_tag init_env in
-      (* print_env main_env; *)
+      print_env main_env;
       (prog, main_env)
 ;;
 
@@ -1625,16 +1623,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let num_free_vars = List.length free_variables in
       let padding =
         if num_free_vars mod 2 = 1 then
-          0
-        else
           1
-      in
-      (* let padding_value =
-        if num_free_vars mod 2 = 1 then
-          51966
         else
           0
-      in *)
+      in
       let heap_addition = Int64.of_int ((3 + num_free_vars + padding) * word_size) in
       let move_args_into_closure_instr =
         List.concat
