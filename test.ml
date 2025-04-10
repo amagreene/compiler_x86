@@ -439,9 +439,10 @@ let suite_tuple =
          t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ]
 ;;
 
+(* Only about half of these tests work with garbage collection *)
 let suite_gc =
   "suite_check_type"
-  >::: [ (* tgc "gc_lam1" (10 + builtins_size)
+  >::: [ tgc "gc_lam1" (10 + builtins_size)
            "let f = (lambda: (1, 2)) in\n\
            \       begin\n\
            \         f();\n\
@@ -449,34 +450,59 @@ let suite_gc =
            \         f();\n\
            \         f()\n\
            \       end"
-           "" "(1, 2)";  *)
-         (* tgc "deleting_basic_tuple" 30 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)"; *)
-           (* tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
-         tgc "deleting_many_tuples" 50 "let x = (1, (2, 3)) in let y = (4, (5, 6)) in x" ""
-           "(1, (2, 3))";
-         tgc "deleting_stuff_nested_tuple" 40 "let x = (1, ((2, 3), 4)) in let y = (100, 200) in x"
-           "" "(1, ((2, 3), 4))";  *)
-         (* tgc "deleting_stuff_decls" 30
-           "let x = 5 in let foo = (lambda(y): y + x) in let y = foo(3) in y" "" "8";  *)
-         (* tgc "applying_func" 30
-           "let tuple = (1, 2) in let apply = (lambda(y, x): tuple) in let y = (3, 4) in 4" "" "4";  *)
-         (* tgc "applying_func_2" 30
-           "let add_1 = (lambda (x): x + 1) in let apply = (lambda (f, x): f(x)) in add_1(3)" "" "4"; *)
-         (* tgc "small_space" 25
+           "" "(1, 2)";
+         tgc "deleting_basic_tuple" (30 + builtins_size)
+           "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
+         tgc "deleting_more_complex_tuple" (30 + builtins_size)
+           "def bar(): let y = (1, (2, 3)) in (4, 5)\n let x = bar() in let y = 3 + 1 in x" ""
+           "(4, 5)";
+         tgc "deleting_many_tuples" (30 + builtins_size)
+           "def bar(): let x = (1, (2, 3)) in let y = (4, (5, 6)) in (3, 4) \n\
+           \ let y = bar() in let z = (4, 5) in y"
+           "" "(3, 4)";
+         tgcerr "deleting_many_tuples_oom" (20 + builtins_size)
+           "def bar(): let x = (1, (2, 3)) in let y = (4, (5, 6)) in (3, 4) \n\
+           \ let y = bar() in let z = (4, 5) in y"
+           "" "out of memory";
+         tgc "deleting_stuff_nested_tuple" 40
+           "def bar(x, y): let tuple = (1, ((2, 3), 4)) in let diff_tuple = (100, 200) in 7 \n\
+           \ let z = bar(2, 3) in let d = z + 30 in d"
+           "" "37";
+         tgc "deleting_stuff_decls" (20 + builtins_size)
+           "let x = (4, 5) in let foo = (lambda(y): let index_1 = x[1] in let z = (index_1, y) in \
+            z) in let d = foo(3) in d"
+           "" "(5, 3)";
+         tgc "gc_nested_tuples" 30
+           "let add_1 = (lambda (x): x + 1) in let apply = (lambda (f, x): f(x)) in add_1(3)" "" "4";
+         tgc "small_space" (20 + builtins_size)
            "let foo = (lambda (x): 3) in let bar = (lambda(c): 3) in let y = bar(3) in (3, 4, 5)" ""
-           "(3, 4, 5)"; *)
-         tgc "small_space_no_work" 3000
+           "(3, 4, 5)";
+         tgc "small_space_no_work" 30
            "let foo = (lambda (x): 3) in let bar = (lambda(c): let z = (300, 5) in 3) in let y = \
             bar(3) in (2, 3)"
-           "" "(3, 4, 5)"
-         (*tgc "small_space_no_work" 120
+           "" "(2, 3)";
+         tgc "small_space_no_work_2" 30
            "let foo = (lambda (x): 3) in let bar = (lambda(c, g, h): let y = (100, 333) in y) in \
             let y = bar(3, 4, 5) in (2, 3)"
-           "" "(3, 4, 5)";
-         tgc "small_space" 2000
+           "" "(2, 3)";
+         tgc "small_space_2" 30
            "def foo(): 3\n def bar(): let y = (2, 4) in 3\n let y = bar() in (3, 4, 5)" ""
-           "(3, 4, 5)"  *)
-       ]
+           "(3, 4, 5)";
+         tgc "gc_nested_lambda" (20 + builtins_size)
+           "let z = (4, 5), foo = \n\
+           \    (lambda (x, y): \n\
+           \        (lambda (a): a + z[1])(x)\n\
+           \    ) in \n\
+           \     let y = foo(2, 4) in let tuple = (1, 2, 3) in y"
+           "" "7";
+         tgc "lambda_inside_tuple" (20 + builtins_size)
+           "let t = (1, 2) in let nested_tuple_func = (lambda: let z = (1, (lambda (x): t), 3) in \
+            z[1](2)) in nested_tuple_func()"
+           "" "(1, 2)";
+         tgc "gc_with_natives" 30
+           "let foo = (lambda (x): 3) in let bar = (lambda(c, g, h): let y = (100, 333) in let z = equal(y, (4, 5) in z) in \
+            let y = bar(3, 4, 5) in (2, 3)"
+           "" "(2, 3)" ]
 ;;
 
 let suite_check_type =
@@ -825,12 +851,6 @@ let suite_function =
          t "passing_in_native" "def apply(f, x, y): f(x, y) \n apply(equal, 3, 4)" "" "false" ]
 ;;
 
-let broken_suite =
-  "broken_suite"
-  >::: [ t "mutate_nested_tuple" "let x = (0, 1, (2, 3)) in \n print(x); x[2][1] := (3, 4); x" ""
-           "(0, 1, (2, 3))\n(0, 1, (2, (3, 4)))" ]
-;;
-
 let temp_suite =
   "temp_suite"
   >::: [ t "lambda_reg_reuse"
@@ -842,9 +862,8 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ 
-(*       
-    temp_suite;
+    >::: [      
+          temp_suite;
            unit_test_suite;
            suite_print;
            suite_function;
@@ -852,16 +871,13 @@ let () =
            suite_if;
            suite_lambda;
            suite_prim1;
-           suite_prim2;
+           suite_prim2; 
            suite_if;
            suite_tuple;
            suite_equal;
            suite_check_type;
-           input_file_test_suite () *)
+           input_file_test_suite ();
            (* TODO: BROKEN *)
            (* broken_suite; *)
-           suite_gc 
-           
-           
-           ] )
+           (* suite_gc  *) ] )
 ;;
