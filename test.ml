@@ -441,10 +441,7 @@ let suite_tuple =
 
 let suite_gc =
   "suite_check_type"
-  >::: [ 
-    
-  
-  (* tgc "gc_lam1" (10 + builtins_size)
+  >::: [ (* tgc "gc_lam1" (10 + builtins_size)
            "let f = (lambda: (1, 2)) in\n\
            \       begin\n\
            \         f();\n\
@@ -453,7 +450,7 @@ let suite_gc =
            \         f()\n\
            \       end"
            "" "(1, 2)";  *)
-           (* tgc "deleting_basic_tuple" 30 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
+         (* tgc "deleting_basic_tuple" 30 "def bar(): let x = (1, 2) in (3, 4)\n bar()" "" "(3, 4)";
           tgc "deleting_more_complex_tuple" 50 "let x = (1, (2, 3)) in (4, 5)" "" "(4, 5)";
          tgc "deleting_many_tuples" 50 "let x = (1, (2, 3)) in let y = (4, (5, 6)) in x" ""
            "(1, (2, 3))";
@@ -471,7 +468,7 @@ let suite_gc =
          tgc "small_space_no_work" 3000
            "let foo = (lambda (x): 3) in let bar = (lambda(c): let z = (300, 5) in 3) in let y = \
             bar(3) in (2, 3)"
-           "" "(3, 4, 5)";
+           "" "(3, 4, 5)"
          (*tgc "small_space_no_work" 120
            "let foo = (lambda (x): 3) in let bar = (lambda(c, g, h): let y = (100, 333) in y) in \
             let y = bar(3, 4, 5) in (2, 3)"
@@ -479,8 +476,7 @@ let suite_gc =
          tgc "small_space" 2000
            "def foo(): 3\n def bar(): let y = (2, 4) in 3\n let y = bar() in (3, 4, 5)" ""
            "(3, 4, 5)"  *)
-           
-           ]
+       ]
 ;;
 
 let suite_check_type =
@@ -838,33 +834,29 @@ let broken_suite =
 let temp_suite =
   "temp_suite"
   >::: [ t "lambda_reg_reuse"
-           "let foo = (lambda (x): let y = x + 1 in let z = y + x in z) in let bar = (lambda (x): \
-            let y = x + 1 in let z = y + x in z) in print(foo(4)); bar(4)"
-           "" "9\n9" ]
+           "let foo = (lambda (j): let y = j + 1 in y) in let bar = (lambda (x): let z = 1 + x in \
+            z) in print(foo(4)); bar(6)"
+           "" "5\n7" ]
 ;;
 
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ 
-      
-    temp_suite;
-     (* unit_test_suite;
+    >::: [ temp_suite;
+           unit_test_suite;
            suite_print;
            suite_function;
            suite_well_formed;
            suite_if;
-           suite_lambda;  
-             suite_prim1;
-           suite_prim2; 
+           suite_lambda;
+           suite_prim1;
+           suite_prim2;
            suite_if;
            suite_tuple;
            suite_equal;
            suite_check_type;
-           input_file_test_suite (); *)
+           input_file_test_suite ()
            (* TODO: BROKEN *)
            (* broken_suite; *)
-            (* suite_gc *)
-            
-            ] )
+           (* suite_gc *) ] )
 ;;

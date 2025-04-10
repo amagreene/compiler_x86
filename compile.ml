@@ -792,10 +792,11 @@ let anf (p : tag program) : unit aprogram =
         let cond_imm, cond_setup = helpI cond in
         (CIf (cond_imm, helpA _then, helpA _else, ()), cond_setup)
     | ELet ([], body, _) -> helpC body
-    | ELet ((BBlank _, exp, _) :: rest, body, pos) ->
+    | ELet ((BBlank _, exp, b_tag) :: rest, body, pos) ->
         let exp_ans, exp_setup = helpC exp in
         let body_ans, body_setup = helpC (ELet (rest, body, pos)) in
-        (body_ans, exp_setup @ [BSeq exp_ans] @ body_setup)
+        let bind_value = sprintf "blank_%d" b_tag in
+        (body_ans, exp_setup @ [BLet (bind_value, exp_ans)] @ body_setup)
     | ELet ((BName (bind, _, _), exp, _) :: rest, body, pos) ->
         let exp_ans, exp_setup = helpC exp in
         let body_ans, body_setup = helpC (ELet (rest, body, pos)) in
@@ -899,10 +900,11 @@ let anf (p : tag program) : unit aprogram =
           func_setup @ List.concat new_setup @ [BLet (tmp, CApp (new_func, new_args, call_type, ()))]
         )
     | ELet ([], body, _) -> helpI body
-    | ELet ((BBlank _, exp, _) :: rest, body, pos) ->
+    | ELet ((BBlank _, exp, b_tag) :: rest, body, pos) ->
         let exp_ans, exp_setup = helpC exp in
         let body_ans, body_setup = helpI (ELet (rest, body, pos)) in
-        (body_ans, exp_setup @ [BSeq exp_ans] @ body_setup)
+        let bind_value = sprintf "blank_%d" b_tag in
+        (body_ans, exp_setup @ [BLet (bind_value, exp_ans)] @ body_setup)
     | ELetRec (binds, body, tag) ->
         let tmp = sprintf "lam_%d" tag in
         let processBind (bind, rhs, _) =
@@ -1239,9 +1241,18 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         (* We want the arguments to remain being accessed from RBP *)
         let live_in_body = StringSet.union live_out (StringSet.of_list args) in
         interfere_aexpr body live_in_body current_graph
+    | CApp (_, _, _, (fv, _)) ->
+        (* Printf.printf "in body: "; *)
+        (* (StringSet.iter print_endline live_out); *)
+        let live_in = StringSet.union fv live_out in
+        (* Printf.printf "Free_variables during function application: ";
+        StringSet.iter (fun s -> Printf.printf "%s " s) live_in;
+        Printf.printf "\n"; *)
+        let new_graph = make_interconnected_graph current_graph live_in in
+        (* Printf.printf "Function application graph: %s\n" (string_of_graph new_graph); *)
+        (live_in, new_graph)
     | CPrim1 (_, _, (fv, _))
      |CPrim2 (_, _, _, (fv, _))
-     |CApp (_, _, _, (fv, _))
      |CTuple (_, (fv, _))
      |CGetItem (_, _, (fv, _))
      |CSetItem (_, _, _, (fv, _)) ->
@@ -1259,12 +1270,13 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
       livevars * grapht =
     match e with
     | ASeq (expr1, expr2, _) ->
+        (* Printf.printf "in a sequence!!\n"; *)
         let expr2_live_out, expr2_graph = interfere_aexpr expr2 live_out current_graph in
         interfere_cexpr expr1 expr2_live_out expr2_graph
     | ALet (id, assign_val, body, _) ->
         (* TODO: document the case the zack talked about that explains we why do the set removal *)
         (* Printf.printf "creating graph for let binding\n";
-        Printf.printf "%s" id;  *)
+        Printf.printf "id is: %s\n" id;   *)
         let new_set = StringSet.add id live_out in
         (* Printf.printf "before body: ";
         (StringSet.iter print_endline new_set); *)
@@ -1279,7 +1291,8 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
         (* Printf.printf "after assign: ";
         Printf.printf "%s\n" (string_of_graph assign_graph);  *)
         (StringSet.remove id assign_live_out, assign_graph)
-    | ALetRec (bindings, body, _) ->
+    | ALetRec (bindings, body, (free_vars, _)) ->
+        (* Printf.printf("ESTOY AQUI\n"); *)
         let fun_names = StringSet.of_list (List.map (fun (name, _) -> name) bindings) in
         (* TODO: look at notes again because we might not want to recur into body *)
         let body_live_out, body_graph =
@@ -1300,8 +1313,8 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
     | ACExpr cexpr -> interfere_cexpr cexpr live_out current_graph
   in
   let vars, g = interfere_aexpr e StringSet.empty Graph.empty in
-  Printf.printf "%s\n" (string_of_graph g);
-  Printf.printf "calling interfere\n";
+  (* Printf.printf "%s\n" (string_of_graph g);
+  Printf.printf "calling interfere\n"; *)
   (vars, g)
 ;;
 
@@ -1426,8 +1439,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
   | AProgram (main, (_, prog_tag)) ->
       let init_env = [(prog_tag, [])] in
       let main_env = ns_aexpr main prog_tag init_env in
-      print_env main_env;
-      (prog, main_env)
+      print_env main_env; (prog, main_env)
 ;;
 
 let count_vars e =
@@ -1664,8 +1676,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let valid_env = new_env @ lambda_env in
       let total_heap_alignment = (3 + num_free_vars + padding) * word_size in
       let garbage_collection = [] in
-        
-        (* reserve heap_addition lambda_tag in *)
+      (* reserve heap_addition lambda_tag in *)
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
       let align_stack =
         if var_count mod 2 = 1 then
@@ -1715,7 +1726,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IMov (Reg RAX, Reg heap_reg);
           IAdd (Reg RAX, Const closure_tag);
           IAdd (Reg heap_reg, Const (Int64.of_int total_heap_alignment)) ]
-          (* IAdd (Reg heap_reg, Const (Int64.of_int (3 + num_free_vars))); 
+      (* IAdd (Reg heap_reg, Const (Int64.of_int (3 + num_free_vars))); 
           IAdd (Reg heap_reg, Const (Int64.of_int padding_value)); ] *)
   | CIf (cond, thn, els, tag) ->
       let then_branch_label = sprintf "then_%d" tag in
@@ -2024,8 +2035,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ([], 1) tuple_values
       in
       let garbage_collection = [] in
-        
-        (* reserve (Int64.of_int total_moving) t_tag in *)
+      (* reserve (Int64.of_int total_moving) t_tag in *)
       let checking_out_of_mem =
         [ ILineComment "making tuple!!";
           ILineComment "checking for out of memory";
@@ -2328,7 +2338,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
           ICall (Label "?set_stack_bottom") ]
       in
       let main =
-        prologue  @ set_heap_bottom @ heap_start @ set_stack_bottom @ comp_main @ epilogue
+        prologue @ set_heap_bottom @ heap_start @ set_stack_bottom @ comp_main @ epilogue
       in
       sprintf "%s%s%s\n" prelude (to_asm main) suffix
 ;;
