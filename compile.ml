@@ -2336,7 +2336,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
           ICall (Label "?set_stack_bottom") ]
       in
       let main =
-        prologue @ set_stack_bottom @ set_heap_bottom @ heap_start @ comp_main @ epilogue
+        prologue  @ set_heap_bottom @ heap_start @ set_stack_bottom @ comp_main @ epilogue
       in
       sprintf "%s%s%s\n" prelude (to_asm main) suffix
 ;;
