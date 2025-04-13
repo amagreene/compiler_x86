@@ -20,10 +20,13 @@ type prim1 =
   | IsBool
   | IsNum
   | IsTuple
+  | IsDict
+  | IsString
   | Not
   | PrintStack
 
 type prim2 =
+  (* QUESTION: Should we use PLUS for string concatenation or make a new kind of prim2? *)
   | Plus
   | Minus
   | Times
@@ -52,8 +55,12 @@ and call_type =
 and 'a expr =
   | ESeq of 'a expr * 'a expr * 'a
   | ETuple of 'a expr list * 'a
+  | EString of 'a expr list * 'a
+  | EDict of ('a expr * 'a expr) list * 'a
   | EGetItem of 'a expr * 'a expr * 'a
   | ESetItem of 'a expr * 'a expr * 'a expr * 'a
+  (* QUESTION: should EKeyInDict be a prim2? *)
+  | EKeyInDict of 'a expr * 'a expr * 'a
   | ELet of 'a binding list * 'a expr * 'a
   | EPrim1 of prim1 * 'a expr * 'a
   | EPrim2 of prim2 * 'a expr * 'a expr * 'a
@@ -62,6 +69,7 @@ and 'a expr =
   | EBool of bool * 'a
   | ENil of 'a
   | EId of string * 'a
+  | EChar of char * 'a
   | EApp of 'a expr * 'a expr list * call_type * 'a
   | ELambda of 'a bind list * 'a expr * 'a
   | ELetRec of 'a binding list * 'a expr * 'a
@@ -76,6 +84,7 @@ type 'a immexpr =
   | ImmBool of bool * 'a
   | ImmId of string * 'a
   | ImmNil of 'a
+  | ImmChar of char * 'a
 
 and 'a cexpr =
   (* compound expressions *)
@@ -85,6 +94,9 @@ and 'a cexpr =
   | CApp of 'a immexpr * 'a immexpr list * call_type * 'a
   | CImmExpr of 'a immexpr (* for when you just need an immediate value *)
   | CTuple of 'a immexpr list * 'a
+  | CString of 'a immexpr list * 'a
+  | CDict of ('a immexpr * 'a immexpr) list * 'a
+  | CKeyInDict of 'a immexpr * 'a immexpr * 'a
   | CGetItem of 'a immexpr * 'a immexpr * 'a
   | CSetItem of 'a immexpr * 'a immexpr * 'a immexpr * 'a
   | CLambda of string list * 'a aexpr * 'a
@@ -125,6 +137,10 @@ let get_tag_E e =
   | ESetItem (_, _, _, t) -> t
   | ESeq (_, _, t) -> t
   | ELambda (_, _, t) -> t
+  | EString (_, t) -> t
+  | EChar (_, t) -> t
+  | EDict (_, t) -> t
+  | EKeyInDict (_, _, t) -> t
 ;;
 
 let get_tag_D d =
@@ -185,6 +201,11 @@ let rec map_tag_E (f : 'a -> 'b) (e : 'a expr) =
   | ELambda (binds, body, a) ->
       let tag_lam = f a in
       ELambda (List.map (map_tag_B f) binds, map_tag_E f body, tag_lam)
+  | EString (chars, a) -> EString (List.map (map_tag_E f) chars, f a)
+  | EChar (char, t) -> EChar (char, f t)
+  | EDict (items, t) ->
+      EDict (List.map (fun (key, value) -> (map_tag_E f key, map_tag_E f value)) items, f t)
+  | EKeyInDict (dict, key, t) -> EKeyInDict (map_tag_E f dict, map_tag_E f key, f t)
 
 and map_tag_B (f : 'a -> 'b) b =
   match b with
@@ -263,6 +284,10 @@ and untagE e =
   | ELetRec (binds, body, _) ->
       ELetRec (List.map (fun (b, e, _) -> (untagB b, untagE e, ())) binds, untagE body, ())
   | ELambda (binds, body, _) -> ELambda (List.map untagB binds, untagE body, ())
+  | EString (chars, _) -> EString (List.map untagE chars, ())
+  | EChar (char, _) -> EChar (char, ())
+  | EDict (items, _) -> EDict (List.map (fun (key, value) -> (untagE key, untagE value)) items, ())
+  | EKeyInDict (dict, key, _) -> EKeyInDict (untagE dict, untagE key, ())
 
 and untagB b =
   match b with
@@ -320,12 +345,22 @@ let atag (p : 'a aprogram) : tag aprogram =
     | CLambda (args, body, _) ->
         let lam_tag = tag () in
         CLambda (args, helpA body, lam_tag)
+    | CString (chars, _) ->
+        let str_tag = tag () in
+        CString (List.map helpI chars, str_tag)
+    | CDict (items, _) ->
+        let dict_tag = tag () in
+        CDict (List.map (fun (key, value) -> (helpI key, helpI value)) items, dict_tag)
+    | CKeyInDict (dict, key, _) ->
+        let dict_tag = tag () in
+        CKeyInDict (helpI dict, helpI key, dict_tag)
   and helpI (i : 'a immexpr) : tag immexpr =
     match i with
     | ImmNil _ -> ImmNil (tag ())
     | ImmId (x, _) -> ImmId (x, tag ())
     | ImmNum (n, _) -> ImmNum (n, tag ())
     | ImmBool (b, _) -> ImmBool (b, tag ())
+    | ImmChar (c, _) -> ImmChar (c, tag ())
   and helpP p =
     match p with
     | AProgram (body, _) -> AProgram (helpA body, 0)
