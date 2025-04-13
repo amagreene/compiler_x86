@@ -18,19 +18,28 @@ extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* f
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
 
+// NEW TAG VALUES 
+const uint64_t NUM_TAG          = 0x0000000000000000;
+const uint64_t BOOL_TAG         = 0x0000000000000007;
+const uint64_t HEAP_TAG         = 0x0000000000000001;
+const uint64_t CHAR_TAG         = 0x0000000000000005;
+const uint64_t FWD_PTR_TAG      = 0x0000000000000003;
+
 const uint64_t NUM_TAG_MASK     = 0x0000000000000001;
 const uint64_t BOOL_TAG_MASK    = 0x0000000000000007;
 const uint64_t TUPLE_TAG_MASK   = 0x0000000000000007;
 const uint64_t CLOSURE_TAG_MASK = 0x0000000000000007;
 const uint64_t FWD_PTR_TAG_MASK = 0x0000000000000007;
-const uint64_t NUM_TAG          = 0x0000000000000000;
-const uint64_t BOOL_TAG         = 0x0000000000000007;
-const uint64_t TUPLE_TAG        = 0x0000000000000001;
-const uint64_t CLOSURE_TAG      = 0x0000000000000005;
-const uint64_t FWD_PTR_TAG      = 0x0000000000000003;
+// const uint64_t NUM_TAG          = 0x0000000000000000;
+// const uint64_t BOOL_TAG         = 0x0000000000000007;
+// const uint64_t TUPLE_TAG        = 0x0000000000000001;
+// const uint64_t CLOSURE_TAG      = 0x0000000000000005;
+// const uint64_t FWD_PTR_TAG      = 0x0000000000000003;
 const uint64_t BOOL_TRUE        = 0xFFFFFFFFFFFFFFFF;
 const uint64_t BOOL_FALSE       = 0x7FFFFFFFFFFFFFFF;
-const uint64_t NIL              = ((uint64_t)NULL | TUPLE_TAG);
+
+// QUESTION: HOW SHOULD WE HANDLE NIL? 
+const uint64_t NIL              = ((uint64_t)NULL | HEAP_TAG);
 
 const uint64_t ERR_COMP_NOT_NUM     = 1;
 const uint64_t ERR_ARITH_NOT_NUM    = 2;

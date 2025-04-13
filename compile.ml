@@ -294,6 +294,11 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
     match e with
     | ESeq (e1, e2, _) -> wf_E e1 env @ wf_E e2 env
     | ETuple (es, _) -> List.concat (List.map (fun e -> wf_E e env) es)
+    | EString (chars, _) -> List.concat (List.map (fun ch -> wf_E ch env) chars)
+    | EDict (items, _) ->
+        List.concat (List.map (fun (key, value) -> wf_E key env @ wf_E value env) items)
+    | EKeyInDict (dict, value, _) -> wf_E dict env @ wf_E value env
+    | EChar _ -> []
     | EGetItem (e, idx, _) -> wf_E e env @ wf_E idx env
     | ESetItem (e, idx, newval, _) -> wf_E e env @ wf_E idx env @ wf_E newval env
     | ENil _ -> []
@@ -559,6 +564,8 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
   2. BTuple bindings are converted to BName bindings 
   3. ESeq are converted to ELets with BBlanks 
   4. Decls are converted into lambdas bounded within an ELetRec *)
+
+(* QUESTION: is there some kind of desugaring we should be aware of? *)
 let desugar (p : sourcespan program) : sourcespan program =
   let gensym =
     let next = ref 0 in
@@ -633,12 +640,17 @@ let desugar (p : sourcespan program) : sourcespan program =
     match e with
     | ESeq (e1, e2, tag) -> ELet ([(BBlank tag, helpE e1, tag)], helpE e2, tag)
     | ETuple (exprs, tag) -> ETuple (List.map helpE exprs, tag)
+    | EString (chars, tag) -> EString (List.map helpE chars, tag)
+    | EDict (items, tag) ->
+        EDict (List.map (fun (key, value) -> (helpE key, helpE value)) items, tag)
+    | EKeyInDict (dict, value, tag) -> EKeyInDict (helpE dict, helpE value, tag)
     | EGetItem (e, idx, tag) -> EGetItem (helpE e, helpE idx, tag)
     | ESetItem (e, idx, newval, tag) -> ESetItem (helpE e, helpE idx, helpE newval, tag)
     | EId (x, tag) -> EId (x, tag)
     | ENumber (n, tag) -> ENumber (n, tag)
     | EBool (b, tag) -> EBool (b, tag)
     | ENil (t, tag) -> ENil (t, tag)
+    | EChar (c, tag) -> EChar (c, tag)
     | EPrim1 (op, e, tag) -> EPrim1 (op, helpE e, tag)
     | EPrim2 (op, e1, e2, tag) -> (
         let desugared_e1 = helpE e1 in
@@ -727,12 +739,17 @@ let rename_and_tag (p : tag program) : tag program =
     | ETuple (es, tag) -> ETuple (List.map (helpE env) es, tag)
     | EGetItem (e, idx, tag) -> EGetItem (helpE env e, helpE env idx, tag)
     | ESetItem (e, idx, newval, tag) -> ESetItem (helpE env e, helpE env idx, helpE env newval, tag)
+    | EString (chars, tag) -> EString (List.map (helpE env) chars, tag)
+    | EDict (items, tag) ->
+        EDict (List.map (fun (key, value) -> (helpE env key, helpE env value)) items, tag)
+    | EKeyInDict (dict, value, tag) -> EKeyInDict (helpE env dict, helpE env value, tag)
     | EPrim1 (op, arg, tag) -> EPrim1 (op, helpE env arg, tag)
     | EPrim2 (op, left, right, tag) -> EPrim2 (op, helpE env left, helpE env right, tag)
     | EIf (c, t, f, tag) -> EIf (helpE env c, helpE env t, helpE env f, tag)
     | ENumber _ -> e
     | EBool _ -> e
     | ENil _ -> e
+    | EChar _ -> e
     | EId (name, tag) -> ( try EId (find env name, tag) with InternalCompilerError _ -> e )
     | EApp (func, args, call_type, tag) ->
         let func = helpE env func in
@@ -852,6 +869,25 @@ let anf (p : tag program) : unit aprogram =
         let idx_imm, idx_setup = helpI idx in
         let new_imm, new_setup = helpI newval in
         (CSetItem (tup_imm, idx_imm, new_imm, ()), tup_setup @ idx_setup @ new_setup)
+    | EString (chars, _) ->
+        let new_chars, chars_setup = List.split (List.map helpI chars) in
+        (CString (new_chars, ()), List.concat chars_setup)
+    | EDict (items, _) ->
+        let new_items, items_setup =
+          List.fold_right
+            (fun (key, value) (old_items, old_setup) ->
+              let new_key, key_setup = helpI key in
+              let new_value, value_setup = helpI value in
+              let new_item = (new_key, new_value) in
+              let new_items = new_item :: old_items in
+              (new_items, key_setup @ value_setup @ old_setup) )
+            items ([], [])
+        in
+        (CDict (new_items, ()), items_setup)
+    | EKeyInDict (dict, value, _) ->
+        let new_dict, dict_setup = helpI dict in
+        let new_value, value_setup = helpI value in
+        (CKeyInDict (new_dict, new_value, ()), dict_setup @ value_setup)
     | _ ->
         let imm, setup = helpI e in
         (CImmExpr imm, setup)
@@ -861,6 +897,7 @@ let anf (p : tag program) : unit aprogram =
     | EBool (b, _) -> (ImmBool (b, ()), [])
     | EId (name, _) -> (ImmId (name, ()), [])
     | ENil _ -> (ImmNil (), [])
+    | EChar (c, _) -> (ImmChar (c, ()), [])
     | ESeq (e1, e2, _) ->
         let _e1_imm, e1_setup = helpI e1 in
         let e2_imm, e2_setup = helpI e2 in
@@ -869,6 +906,28 @@ let anf (p : tag program) : unit aprogram =
         let tmp = sprintf "tup_%d" tag in
         let new_args, new_setup = List.split (List.map helpI args) in
         (ImmId (tmp, ()), List.concat new_setup @ [BLet (tmp, CTuple (new_args, ()))])
+    | EString (chars, tag) ->
+        let tmp = sprintf "str_%d" tag in
+        let new_chars, char_setup = List.split (List.map helpI chars) in
+        (ImmId (tmp, ()), List.concat char_setup @ [BLet (tmp, CString (new_chars, ()))])
+    | EKeyInDict (dict, key, tag) ->
+        let tmp = sprintf "key_get_%d" tag in
+        let dict_imm, dict_setup = helpI dict in
+        let key_imm, key_setup = helpI key in
+        (ImmId (tmp, ()), dict_setup @ key_setup @ [BLet (tmp, CGetItem (dict_imm, key_imm, ()))])
+    | EDict (items, tag) ->
+        let tmp = sprintf "dict_%d" tag in
+        let new_items, items_setup =
+          List.fold_right
+            (fun (key, value) (old_items, old_setup) ->
+              let new_key, key_setup = helpI key in
+              let new_value, value_setup = helpI value in
+              let new_item = (new_key, new_value) in
+              let new_items = new_item :: old_items in
+              (new_items, key_setup @ value_setup @ old_setup) )
+            items ([], [])
+        in
+        (ImmId (tmp, ()), items_setup @ [BLet (tmp, CDict (new_items, ()))])
     | EGetItem (tup, idx, tag) ->
         let tmp = sprintf "get_%d" tag in
         let tup_imm, tup_setup = helpI tup in
@@ -1055,6 +1114,7 @@ let free_vars (e : 'a aexpr) : StringSet.t =
         else
           StringSet.of_list [str]
     | ImmNil _ -> StringSet.empty
+    | ImmChar _ -> StringSet.empty
   and cexpr_free_vars (e : 'a cexpr) (bound_vars : StringSet.t) : StringSet.t =
     match e with
     | CIf (cond, thn, els, _) ->
@@ -1089,6 +1149,21 @@ let free_vars (e : 'a aexpr) : StringSet.t =
         let index_set = immexpr_free_vars index bound_vars in
         let new_val_set = immexpr_free_vars new_val bound_vars in
         StringSet.union (StringSet.union tuple_set index_set) new_val_set
+    | CString (chars, _) ->
+        List.fold_right
+          (fun arg old_set -> StringSet.union (immexpr_free_vars arg bound_vars) old_set)
+          chars StringSet.empty
+    | CKeyInDict (dict, key, _) ->
+        let dict_set = immexpr_free_vars dict bound_vars in
+        let key_set = immexpr_free_vars key bound_vars in
+        StringSet.union dict_set key_set
+    | CDict (items, _) ->
+        List.fold_right
+          (fun (key, value) old_set ->
+            StringSet.union
+              (immexpr_free_vars key bound_vars)
+              (StringSet.union (immexpr_free_vars value bound_vars) old_set) )
+          items StringSet.empty
     | CLambda (args, body, _) ->
         let new_bound_vars = StringSet.union (StringSet.of_list args) bound_vars in
         aexpr_free_vars body new_bound_vars
@@ -1129,6 +1204,7 @@ let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
     | ImmBool (bool, t) -> ImmBool (bool, (free_set, t))
     | ImmId (str, t) -> ImmId (str, (free_set, t))
     | ImmNil t -> ImmNil (free_set, t)
+    | ImmChar (c, t) -> ImmChar (c, (free_set, t))
   and cexpr_free_vars_cache (e : 'a cexpr) : (StringSet.t * tag) cexpr =
     match e with
     | CIf (cond, thn, els, tag) ->
@@ -1168,6 +1244,33 @@ let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
         in
         let free_set = free_vars (ACExpr e) in
         CTuple (new_items, (free_set, tag))
+    | CString (chars, tag) ->
+        let new_items =
+          List.fold_right
+            (fun item old_items ->
+              let new_item = immexpr_free_vars_cache item in
+              new_item :: old_items )
+            chars []
+        in
+        let free_set = free_vars (ACExpr e) in
+        CString (new_items, (free_set, tag))
+    | CKeyInDict (dict, key, tag) ->
+        let new_dict = immexpr_free_vars_cache dict in
+        let new_key = immexpr_free_vars_cache key in
+        let free_set = free_vars (ACExpr e) in
+        CKeyInDict (new_dict, new_key, (free_set, tag))
+    | CDict (items, tag) ->
+        let new_items =
+          List.fold_right
+            (fun (key, value) old_items ->
+              let new_key, new_value =
+                (immexpr_free_vars_cache key, immexpr_free_vars_cache value)
+              in
+              (new_key, new_value) :: old_items )
+            items []
+        in
+        let free_set = free_vars (ACExpr e) in
+        CDict (new_items, (free_set, tag))
     | CGetItem (tuple, index, tag) ->
         let new_tuple = immexpr_free_vars_cache tuple in
         let new_index = immexpr_free_vars_cache index in
@@ -1229,7 +1332,11 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
       (live_out : livevars)
       (current_graph : grapht) : livevars * grapht =
     match e with
-    | ImmNum (_, (fv, _)) | ImmBool (_, (fv, _)) | ImmNil (fv, _) | ImmId (_, (fv, _)) ->
+    | ImmNum (_, (fv, _))
+     |ImmBool (_, (fv, _))
+     |ImmNil (fv, _)
+     |ImmId (_, (fv, _))
+     |ImmChar (_, (fv, _)) ->
         let live_in = StringSet.union fv live_out in
         (live_in, make_interconnected_graph current_graph live_in)
   and interfere_cexpr (e : (freevars * tag) cexpr) (live_out : livevars) (current_graph : grapht) :
@@ -1249,6 +1356,9 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
     | CPrim1 (_, _, (fv, _))
      |CPrim2 (_, _, _, (fv, _))
      |CTuple (_, (fv, _))
+     |CString (_, (fv, _))
+     |CKeyInDict (_, _, (fv, _))
+     |CDict (_, (fv, _))
      |CGetItem (_, _, (fv, _))
      |CSetItem (_, _, _, (fv, _)) ->
         let live_in = StringSet.union fv live_out in
@@ -1455,6 +1565,10 @@ let rec deepest_stack e env =
     | CApp (_, args, Native, _) -> List.fold_left max 0 (List.map helpI args)
     | CApp (func, args, _, _) -> max (helpI func) (List.fold_left max 0 (List.map helpI args))
     | CTuple (vals, _) -> List.fold_left max 0 (List.map helpI vals)
+    | CString (vals, _) -> List.fold_left max 0 (List.map helpI vals)
+    | CKeyInDict (dict, key, _) -> max (helpI dict) (helpI key)
+    | CDict (items, _) ->
+        List.fold_left (fun acc (key, value) -> max acc (max (helpI key) (helpI value))) 0 items
     | CGetItem (t, _, _) -> helpI t
     | CSetItem (t, _, v, _) -> max (helpI t) (helpI v)
     | CLambda _ -> 0
@@ -1465,6 +1579,7 @@ let rec deepest_stack e env =
     | ImmNum _ -> 0
     | ImmBool _ -> 0
     | ImmId (name, _) -> name_to_offset name
+    | ImmChar _ -> 0
   and name_to_offset name =
     match find_opt env name with
     | Some (RegOffset (words, RBP)) -> words / -1 (* negative because stack direction *)
@@ -1776,6 +1891,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg RAX, Reg R11);
             IMov (Reg R11, const_false);
             IOr (Reg RAX, Reg R11) ]
+      | IsDict -> failwith "todo"
+      | IsString -> failwith "todo"
+      | IntToString -> failwith "todo"
+      | StringToInt -> failwith "todo"
       | Print ->
           [ILineComment "prepeparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->
@@ -2022,6 +2141,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
       in
       garbage_collection @ checking_out_of_mem @ size_header @ create_tuple_instr @ postlude
+  | CString (chars, tag) -> failwith "TODO"
+  | CDict (items, tag) -> failwith "TODO"
+  | CKeyInDict (dict, item, tag) -> failwith "TODO"
   | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
       let i_too_small_label, i_too_big_label, expected_tuple_label =
         match e with
@@ -2103,6 +2225,9 @@ and compile_imm e env =
   | ImmBool (false, _) -> const_false
   | ImmId (x, _) -> find env x
   | ImmNil _ -> HexConst (Int64.add nil_address tuple_tag)
+  | ImmChar (c, _) ->
+      let char_code = Int64.of_int (Char.code c) in
+      Const (Int64.add (Int64.shift_left char_code 3) tuple_tag)
 
 and args_help args regs =
   match (args, regs) with
@@ -2148,6 +2273,7 @@ and native_call label (args : arg list) =
       []
   in
   setup @ [ICall label] @ teardown
+;;
 
 (* This function can be used to take the native functions and produce DFuns whose bodies
    simply contain an EApp (with a Native call_type) to that native function.  Then,

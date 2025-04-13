@@ -24,6 +24,8 @@ type prim1 =
   | IsString
   | Not
   | PrintStack
+  | IntToString
+  | StringToInt
 
 type prim2 =
   (* QUESTION: Should we use PLUS for string concatenation or make a new kind of prim2? *)
