@@ -1,3 +1,67 @@
+# Tags
+
+NEW TAGS
+
+|          STACK METADATA TAGS              |
+| ----------------------------------------- |
+| Bit Pattern       | Value type            |
+| ----------------- | --------------------- |
+| 0xWWWWWWW[www0]   | Number                |
+| 0xFFFFFFF[1111]   | True                  |
+| 0x7FFFFFF[1111]   | False                 |
+| 0xWWWWWWW[w001]   | Heap value            |
+| 0xWWWWWWW[w101]   | Character             |
+| 0xWWWWWWW[w011]   | Forwarding pointer    |
+
+
+|           HEAP METADATA TAGS              |
+| ----------------------------------------- |
+| Bit Pattern       | Value type            |
+| ----------------- | --------------------- |
+| 0xWWWWWWW[w001]   | Tuple                 |
+| 0xWWWWWWW[w011]   | String                |
+| 0xWWWWWWW[w101]   | Closure               |
+
+
+
+
+
+
+OLD TAGS
+
+| Bit Pattern       | Value type            |
+| ----------------- | --------------------- |
+| 0xWWWWWWW[www0]   | Number                |
+| 0xFFFFFFF[1111]   | True                  |
+| 0x7FFFFFF[1111]   | False                 |
+| 0xWWWWWWW[w001]   | Tuple                 |
+| 0xWWWWWWW[w101]   | Closure               |
+| 0xWWWWWWW[w011]   | Forwarding pointer    |
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # Implementation Notes
 
 To garbage collect register-allocated values, we push them onto the stack (so that our gc
