@@ -4,28 +4,36 @@ NEW TAGS
 
 |          STACK METADATA TAGS              |
 | ----------------------------------------- |
-| Bit Pattern       | Value type            |
-| ----------------- | --------------------- |
-| 0xWWWWWWW[www0]   | Number                |
-| 0xFFFFFFF[1111]   | True                  |
-| 0x7FFFFFF[1111]   | False                 |
-| 0xWWWWWWW[w001]   | Heap value            |
-| 0xWWWWWWW[w101]   | Character             |
-| 0xWWWWWWW[w011]   | Forwarding pointer    |
+| Bit Pattern       | Mask    | Value type            |
+| ----------------- | ------- | --------------------- |
+| 0xWWWWWWW[www0]   | 0x0     | Number                |
+| 0xFFFFFFF[1111]   | 0x7     | True                  |
+| 0x7FFFFFF[1111]   |         | False                 |
+| 0xWWWWWWW[w011]   |         | Forwarding pointer    |
+| 0xWWWWWWW[0111]   |         | Character             |
+| 0xWWWWWWW[w101]   |         | Heap value            |
+| 0x0000000[0001]   |         | Nil                   |
+
+TODO: maybe ask on piazza about heap value being nil
+
+0th index is metadata type
+tuples 1st index issize
 
 
 |           HEAP METADATA TAGS              |
 | ----------------------------------------- |
 | Bit Pattern       | Value type            |
 | ----------------- | --------------------- |
-| 0xWWWWWWW[w001]   | Tuple                 |
-| 0xWWWWWWW[w011]   | String                |
-| 0xWWWWWWW[w101]   | Closure               |
+| 0x0000000[w010]   | Tuple                 |
+| 0x0000000[0100]   | String                |
+| 0x0000000[w110]   | Dictionary            |
+| 0xWWWWWWW[1100]   | Closure               |
 
 
 
 
 
+2^6
 
 OLD TAGS
 
@@ -51,10 +59,17 @@ OLD TAGS
 
 
 
+# Characters
 
+to create a SNAKEVAL character:
+- get char code of character
+- shift left by 4
+- add the char tag
 
-
-
+to get the actual character given SNAKEVAL character:
+- subtract char tag
+- shr by 4
+- use ascii mappings to get character from number
 
 
 
