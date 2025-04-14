@@ -19,8 +19,10 @@ type prim1 =
   | Print
   | IsBool
   | IsNum
+  | IsHeapItem
   | IsTuple
   | IsDict
+  | IsNil
   | IsString
   | Not
   | PrintStack

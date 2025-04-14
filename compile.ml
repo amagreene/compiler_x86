@@ -53,9 +53,9 @@ let const_false = HexConst 0x7FFFFFFFFFFFFFFFL
 
 let bool_mask = HexConst 0x8000000000000000L
 
-let bool_tag = 0x0000000000000007L
+let bool_tag = 0x000000000000000FL
 
-let bool_tag_mask = 0x0000000000000007L
+let bool_tag_mask = 0x000000000000000FL
 
 let num_tag = 0x0000000000000000L
 
@@ -65,11 +65,17 @@ let closure_tag = 0x0000000000000005L
 
 let closure_tag_mask = 0x0000000000000007L
 
-let tuple_tag = 0x0000000000000001L
+let heap_tag = 0x0000000000000001L
 
-let tuple_tag_mask = 0x0000000000000007L
+let heap_tag_mask = 0x0000000000000007L
 
-let const_nil = HexConst tuple_tag
+let nil_tag = HexConst heap_tag
+
+let tuple_md = 0x0000000000000002L
+
+let string_md = 0x0000000000000004L
+
+let dict_md = 0x0000000000000006L
 
 let err_COMP_NOT_NUM = 1L
 
@@ -104,6 +110,8 @@ let err_CALL_ARITY = 15L
 let err_INDEX_NOT_NUM = 16L
 
 let err_UNPACK_TUPLE = 17L
+
+(* TODO: ADD new error values *)
 
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
 
@@ -1902,21 +1910,122 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IShl (Reg RAX, Const 63L);
             IMov (Reg R11, const_true);
             IXor (Reg RAX, Reg R11) ]
+      (* TODO: ABSTRACT IsTuple, IsDict, and IsString bc all very similar*)
       | IsTuple ->
+          let end_label = sprintf "is_tuple_check_%d" tag in
+          let is_heap_item =
+            compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
+          in
+          let not_heap_item_juump =
+            [ ILineComment "if heap_item, confirm the first block equals 2";
+              IMov (Reg scratch_reg, const_true);
+              ICmp (Reg RAX, Reg scratch_reg);
+              IJne (Label end_label) ]
+          in
+          let is_nil =
+            compile_cexpr (CPrim1 (IsNil, expr, tag)) overall_env current_env num_args is_tail
+          in
+          let is_tuple =
+            [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+              IMov (Reg scratch_reg, const_false);
+              ICmp (Reg RAX, Reg scratch_reg);
+              IJne (Label end_label);
+              (* untag address and get the first block *)
+              IMov (Reg scratch_reg, e_reg);
+              ISub (Reg scratch_reg, Const heap_tag_mask);
+              IMov (Reg scratch_reg, RegOffset (0, scratch_reg));
+              (* return true if equals the tuple_md, false otherwise *)
+              IMov (Reg R10, const_true);
+              IMov (Reg RAX, Reg R10);
+              ICmp (Reg scratch_reg, Const tuple_md);
+              IJe (Label end_label);
+              IMov (Reg R10, const_false);
+              IMov (Reg RAX, Reg R10);
+              ILabel end_label ]
+          in
+          is_heap_item @ not_heap_item_juump @ is_nil @ is_tuple
+      | IsDict ->
+          let end_label = sprintf "is_dict_check%d" tag in
+          let is_heap_item =
+            compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
+          in
+          let is_dict =
+            [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+              IMov (Reg scratch_reg, const_true);
+              ICmp (Reg RAX, Reg scratch_reg);
+              IJne (Label end_label);
+              (* untag address and get the first block *)
+              IMov (Reg scratch_reg, e_reg);
+              ISub (Reg scratch_reg, Const heap_tag_mask);
+              IMov (Reg scratch_reg, RegOffset (0, scratch_reg));
+              (* return true if equals the tuple_md, false otherwise *)
+              IMov (Reg R10, const_true);
+              IMov (Reg RAX, Reg R10);
+              ICmp (Reg scratch_reg, Const dict_md);
+              IJe (Label end_label);
+              IMov (Reg R10, const_false);
+              IMov (Reg RAX, Reg R10);
+              ILabel end_label ]
+          in
+          is_heap_item @ is_dict
+      | IsNil ->
+          let end_label = sprintf "end_heap_item_%d" tag in
+          let is_heap_item =
+            compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
+          in
+          let is_nil =
+            [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+              IMov (Reg scratch_reg, const_true);
+              ICmp (Reg RAX, Reg scratch_reg);
+              IJne (Label end_label);
+              IMov (Reg scratch_reg, e_reg);
+              ISub (Reg scratch_reg, nil_tag);
+              IMov (Reg R10, const_true);
+              IMov (Reg RAX, Reg R10);
+              ICmp (Reg scratch_reg, Const nil_address);
+              IJe (Label end_label);
+              IMov (Reg R10, const_false);
+              IMov (Reg RAX, Reg R10);
+              ILabel end_label ]
+          in
+          is_heap_item @ is_nil
+      | IsHeapItem ->
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
             IMov (Reg RAX, e_reg);
-            IMov (Reg R11, HexConst tuple_tag_mask);
+            IMov (Reg R11, HexConst heap_tag_mask);
             IAnd (Reg RAX, Reg R11);
             (* preserves only last tagged bits *)
-            IMov (Reg R11, Const tuple_tag);
+            IMov (Reg R11, Const heap_tag);
             IMov (Reg CL, Reg AL);
             IShl (Reg R11, Reg CL);
-            IShl (Reg R11, Const (Int64.sub 63L tuple_tag));
+            IShl (Reg R11, Const (Int64.sub 63L heap_tag));
             IMov (Reg RAX, Reg R11);
             IMov (Reg R11, const_false);
             IOr (Reg RAX, Reg R11) ]
-      | IsDict -> failwith "todo"
-      | IsString -> failwith "todo"
+      | IsString ->
+          let end_label = sprintf "is_string_check_%d" tag in
+          let is_heap_item =
+            compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
+          in
+          let is_string =
+            [ ILineComment "if heap_item, confirm the first block equals 4";
+              IMov (Reg scratch_reg, const_true);
+              ICmp (Reg RAX, Reg scratch_reg);
+              IJne (Label end_label);
+              (* untag address and get the first block *)
+              IMov (Reg scratch_reg, e_reg);
+              ISub (Reg scratch_reg, Const heap_tag_mask);
+              IMov (Reg scratch_reg, RegOffset (0, scratch_reg));
+              (* return true if equals the tuple_md, false otherwise *)
+              IMov (Reg R10, const_true);
+              IMov (Reg RAX, Reg R10);
+              ICmp (Reg scratch_reg, Const string_md);
+              IJe (Label end_label);
+              IMov (Reg R10, const_false);
+              IMov (Reg RAX, Reg R10);
+              ILabel end_label ]
+          in
+          is_heap_item @ is_string
       | IntToString -> failwith "todo"
       | StringToInt -> failwith "todo"
       | Print ->
