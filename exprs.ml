@@ -28,7 +28,6 @@ type prim1 =
   | StringToInt
 
 type prim2 =
-  (* QUESTION: Should we use PLUS for string concatenation or make a new kind of prim2? *)
   | Plus
   | Minus
   | Times
@@ -61,7 +60,7 @@ and 'a expr =
   | EDict of ('a expr * 'a expr) list * 'a
   | EGetItem of 'a expr * 'a expr * 'a
   | ESetItem of 'a expr * 'a expr * 'a expr * 'a
-  (* QUESTION: should EKeyInDict be a prim2? *)
+  | EStrConcat of 'a expr * 'a expr * 'a
   | EKeyInDict of 'a expr * 'a expr * 'a
   | ELet of 'a binding list * 'a expr * 'a
   | EPrim1 of prim1 * 'a expr * 'a
@@ -99,6 +98,7 @@ and 'a cexpr =
   | CString of 'a immexpr list * 'a
   | CDict of ('a immexpr * 'a immexpr) list * 'a
   | CKeyInDict of 'a immexpr * 'a immexpr * 'a
+  | CStrConcat of 'a immexpr * 'a immexpr * 'a
   | CGetItem of 'a immexpr * 'a immexpr * 'a
   | CSetItem of 'a immexpr * 'a immexpr * 'a immexpr * 'a
   | CLambda of string list * 'a aexpr * 'a
@@ -143,6 +143,7 @@ let get_tag_E e =
   | EChar (_, t) -> t
   | EDict (_, t) -> t
   | EKeyInDict (_, _, t) -> t
+  | EStrConcat (_, _, t) -> t
 ;;
 
 let get_tag_D d =
@@ -208,6 +209,7 @@ let rec map_tag_E (f : 'a -> 'b) (e : 'a expr) =
   | EDict (items, t) ->
       EDict (List.map (fun (key, value) -> (map_tag_E f key, map_tag_E f value)) items, f t)
   | EKeyInDict (dict, key, t) -> EKeyInDict (map_tag_E f dict, map_tag_E f key, f t)
+  | EStrConcat (str1, str2, t) -> EStrConcat (map_tag_E f str1, map_tag_E f str2, f t)
 
 and map_tag_B (f : 'a -> 'b) b =
   match b with
@@ -290,6 +292,7 @@ and untagE e =
   | EChar (char, _) -> EChar (char, ())
   | EDict (items, _) -> EDict (List.map (fun (key, value) -> (untagE key, untagE value)) items, ())
   | EKeyInDict (dict, key, _) -> EKeyInDict (untagE dict, untagE key, ())
+  | EStrConcat (str1, str2, _) -> EStrConcat (untagE str1, untagE str2, ())
 
 and untagB b =
   match b with
@@ -356,6 +359,9 @@ let atag (p : 'a aprogram) : tag aprogram =
     | CKeyInDict (dict, key, _) ->
         let dict_tag = tag () in
         CKeyInDict (helpI dict, helpI key, dict_tag)
+    | CStrConcat (str1, str2, _) ->
+        let concat_tag = tag () in
+        CStrConcat (helpI str1, helpI str2, concat_tag)
   and helpI (i : 'a immexpr) : tag immexpr =
     match i with
     | ImmNil _ -> ImmNil (tag ())

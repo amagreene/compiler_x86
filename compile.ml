@@ -298,6 +298,7 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
     | EDict (items, _) ->
         List.concat (List.map (fun (key, value) -> wf_E key env @ wf_E value env) items)
     | EKeyInDict (dict, value, _) -> wf_E dict env @ wf_E value env
+    | EStrConcat (str1, str2, _) -> wf_E str1 env @ wf_E str2 env
     | EChar _ -> []
     | EGetItem (e, idx, _) -> wf_E e env @ wf_E idx env
     | ESetItem (e, idx, newval, _) -> wf_E e env @ wf_E idx env @ wf_E newval env
@@ -644,6 +645,7 @@ let desugar (p : sourcespan program) : sourcespan program =
     | EDict (items, tag) ->
         EDict (List.map (fun (key, value) -> (helpE key, helpE value)) items, tag)
     | EKeyInDict (dict, value, tag) -> EKeyInDict (helpE dict, helpE value, tag)
+    | EStrConcat (str1, str2, tag) -> EStrConcat (helpE str1, helpE str2, tag)
     | EGetItem (e, idx, tag) -> EGetItem (helpE e, helpE idx, tag)
     | ESetItem (e, idx, newval, tag) -> ESetItem (helpE e, helpE idx, helpE newval, tag)
     | EId (x, tag) -> EId (x, tag)
@@ -743,6 +745,7 @@ let rename_and_tag (p : tag program) : tag program =
     | EDict (items, tag) ->
         EDict (List.map (fun (key, value) -> (helpE env key, helpE env value)) items, tag)
     | EKeyInDict (dict, value, tag) -> EKeyInDict (helpE env dict, helpE env value, tag)
+    | EStrConcat (str1, str2, tag) -> EStrConcat (helpE env str1, helpE env str2, tag)
     | EPrim1 (op, arg, tag) -> EPrim1 (op, helpE env arg, tag)
     | EPrim2 (op, left, right, tag) -> EPrim2 (op, helpE env left, helpE env right, tag)
     | EIf (c, t, f, tag) -> EIf (helpE env c, helpE env t, helpE env f, tag)
@@ -888,6 +891,10 @@ let anf (p : tag program) : unit aprogram =
         let new_dict, dict_setup = helpI dict in
         let new_value, value_setup = helpI value in
         (CKeyInDict (new_dict, new_value, ()), dict_setup @ value_setup)
+    | EStrConcat (str1, str2, _) ->
+        let new_str1, str1_setup = helpI str1 in
+        let new_str2, str2_setup = helpI str2 in
+        (CStrConcat (new_str1, new_str2, ()), str1_setup @ str2_setup)
     | _ ->
         let imm, setup = helpI e in
         (CImmExpr imm, setup)
@@ -914,7 +921,13 @@ let anf (p : tag program) : unit aprogram =
         let tmp = sprintf "key_get_%d" tag in
         let dict_imm, dict_setup = helpI dict in
         let key_imm, key_setup = helpI key in
-        (ImmId (tmp, ()), dict_setup @ key_setup @ [BLet (tmp, CGetItem (dict_imm, key_imm, ()))])
+        (ImmId (tmp, ()), dict_setup @ key_setup @ [BLet (tmp, CKeyInDict (dict_imm, key_imm, ()))])
+    | EStrConcat (str1, str2, tag) ->
+        let tmp = sprintf "concat_%d" tag in
+        let str1_imm, str1_setup = helpI str1 in
+        let str2_imm, str2_setup = helpI str2 in
+        ( ImmId (tmp, ()),
+          str1_setup @ str2_setup @ [BLet (tmp, CStrConcat (str1_imm, str2_imm, ()))] )
     | EDict (items, tag) ->
         let tmp = sprintf "dict_%d" tag in
         let new_items, items_setup =
@@ -1157,6 +1170,10 @@ let free_vars (e : 'a aexpr) : StringSet.t =
         let dict_set = immexpr_free_vars dict bound_vars in
         let key_set = immexpr_free_vars key bound_vars in
         StringSet.union dict_set key_set
+    | CStrConcat (str1, str2, _) ->
+        let str1_set = immexpr_free_vars str1 bound_vars in
+        let str2_set = immexpr_free_vars str2 bound_vars in
+        StringSet.union str1_set str2_set
     | CDict (items, _) ->
         List.fold_right
           (fun (key, value) old_set ->
@@ -1259,6 +1276,11 @@ let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
         let new_key = immexpr_free_vars_cache key in
         let free_set = free_vars (ACExpr e) in
         CKeyInDict (new_dict, new_key, (free_set, tag))
+    | CStrConcat (str1, str2, tag) ->
+        let new_str1 = immexpr_free_vars_cache str1 in
+        let new_str2 = immexpr_free_vars_cache str2 in
+        let free_set = free_vars (ACExpr e) in
+        CStrConcat (new_str1, new_str2, (free_set, tag))
     | CDict (items, tag) ->
         let new_items =
           List.fold_right
@@ -1358,6 +1380,7 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
      |CTuple (_, (fv, _))
      |CString (_, (fv, _))
      |CKeyInDict (_, _, (fv, _))
+     |CStrConcat (_, _, (fv, _))
      |CDict (_, (fv, _))
      |CGetItem (_, _, (fv, _))
      |CSetItem (_, _, _, (fv, _)) ->
@@ -1567,6 +1590,7 @@ let rec deepest_stack e env =
     | CTuple (vals, _) -> List.fold_left max 0 (List.map helpI vals)
     | CString (vals, _) -> List.fold_left max 0 (List.map helpI vals)
     | CKeyInDict (dict, key, _) -> max (helpI dict) (helpI key)
+    | CStrConcat (str1, str2, _) -> max (helpI str1) (helpI str2)
     | CDict (items, _) ->
         List.fold_left (fun acc (key, value) -> max acc (max (helpI key) (helpI value))) 0 items
     | CGetItem (t, _, _) -> helpI t
@@ -2144,6 +2168,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
   | CString (chars, tag) -> failwith "TODO"
   | CDict (items, tag) -> failwith "TODO"
   | CKeyInDict (dict, item, tag) -> failwith "TODO"
+  | CStrConcat (str1, str2, tag) -> failwith "TODO"
   | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
       let i_too_small_label, i_too_big_label, expected_tuple_label =
         match e with

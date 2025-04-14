@@ -16,3 +16,9 @@
 15. Implement StringToInt 
 16. Implenment IntToString
 17. Make garbage collection work with new tag values for stuff 
+
+
+let x = "world" in "hello <x>" 
+
+{}
+<> -- format string
