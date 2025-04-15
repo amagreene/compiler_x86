@@ -51,7 +51,7 @@ let size_index = 1
 
 let meta_data_index = 0
 
-let heap_bottom = RegOffset ( 0, RSP)
+let heap_bottom = RegOffset (0, RSP)
 
 let const_true = HexConst 0xFFFFFFFFFFFFFFFFL
 
@@ -2005,7 +2005,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               IMov (Reg R10, const_false);
               IMov (Reg RAX, Reg R10);
               ILabel end_label ]
-          in is_nil
+          in
+          is_nil
       | IsHeapItem ->
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
             IMov (Reg RAX, e_reg);
@@ -2218,7 +2219,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         IJne (Label err_call_not_closure);
         (* check that the meta data block holds the closure_md*)
         ISub (Reg scratch_reg, HexConst heap_tag);
-        IMov (Reg scratch_reg, RegOffset(meta_data_index, scratch_reg));
+        IMov (Reg scratch_reg, RegOffset (meta_data_index, scratch_reg));
         ICmp (Reg scratch_reg, HexConst closure_md);
         IJne (Label err_call_not_closure);
         (* untag closure *)
@@ -2255,39 +2256,45 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         (InternalCompilerError
            (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
-  | CTuple (tuple_values, t_tag) ->
-      let og_tuple_size = List.length tuple_values in
-      let mov_r15_val = og_tuple_size + 2 in
+  | CString (items, tag) | CTuple (items, tag) ->
+      let meta_data =
+        match e with
+        | CString _ -> string_md
+        | CTuple _ -> tuple_md
+        | _ -> raise (InternalCompilerError "impossible")
+      in
+      let og_heap_thing_size = List.length items in
+      let mov_r15_val = og_heap_thing_size + 2 in
       let padding =
-        if og_tuple_size mod 2 = 0 then
+        if og_heap_thing_size mod 2 = 0 then
           1
         else
           0
       in
       let total_moving = (mov_r15_val + padding) * word_size in
       (* store size as a SNAKE_VAL *)
-      let tuple_size = Int64.of_int (2 * og_tuple_size) in
+      let list_size = Int64.of_int (2 * og_heap_thing_size) in
       let meta_data_header =
-        [IMov (Sized (QWORD_PTR, RegOffset (meta_data_index, heap_reg)), Const tuple_md)]
+        [IMov (Sized (QWORD_PTR, RegOffset (meta_data_index, heap_reg)), Const meta_data)]
       in
       let size_header =
-        [IMov (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const tuple_size)]
+        [IMov (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const list_size)]
       in
-      let create_tuple_instr, _ =
+      let create_list_instr, _ =
         List.fold_left
           (fun (current_instr, index) tuple_val ->
-            let compiled_tuple_val = compile_imm tuple_val current_env in
+            let compiled_val = compile_imm tuple_val current_env in
             let new_mov_instr =
-              [ IMov (Reg R11, Sized (QWORD_PTR, compiled_tuple_val));
+              [ IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
                 IMov (Sized (QWORD_PTR, RegOffset (index, heap_reg)), Reg R11) ]
             in
             (current_instr @ new_mov_instr, index + 1) )
-          ([], 2) tuple_values
+          ([], 2) items
       in
       (* FIXME: reserve (Int64.of_int total_moving) t_tag *)
       let garbage_collection = [] in
       let checking_out_of_mem =
-        [ ILineComment "making tuple!!";
+        [ ILineComment "making heap_thing!!";
           ILineComment "checking for out of memory";
           IMov (Reg R11, Const (Int64.of_int total_moving));
           IAdd (Reg R11, Reg heap_reg);
@@ -2301,9 +2308,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IAdd (Reg RAX, Const tuple_md);
           IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
       in
-      garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_tuple_instr
+      garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_list_instr
       @ postlude
-  | CString (chars, tag) -> failwith "TODO"
   | CDict (items, tag) -> failwith "TODO"
   | CKeyInDict (dict, item, tag) -> failwith "TODO"
   | CStrConcat (str1, str2, tag) -> failwith "TODO"
