@@ -8,7 +8,14 @@ let tok_span(start, endtok) = (Parsing.rhs_start_pos start, Parsing.rhs_end_pos 
 
 %token <int64> NUM
 %token <string> ID
-%token DEF ANDDEF ADD1 SUB1 LPARENSPACE LPARENNOSPACE RPAREN LBRACK RBRACK LET IN EQUAL COMMA PLUS MINUS TIMES IF COLON ELSECOLON EOF PRINT PRINTSTACK TRUE FALSE ISBOOL ISNUM ISTUPLE EQEQ LESSSPACE GREATER LESSEQ GREATEREQ AND OR NOT COLONEQ SEMI NIL LAMBDA BEGIN END SHADOW REC UNDERSCORE
+%token <string> STRINGCONTENT
+%token DEF ANDDEF ADD1 SUB1 LPARENSPACE LPARENNOSPACE 
+       RPAREN LBRACK RBRACK LET IN EQUAL COMMA PLUS MINUS 
+       TIMES IF COLON ELSECOLON EOF PRINT PRINTSTACK TRUE FALSE
+       ISBOOL ISNUM ISTUPLE ISNIL ISDICT ISSTRING TOINT TOSTRING
+       EQEQ LESSSPACE GREATER LESSEQ GREATEREQ AND OR NOT COLONEQ
+       SEMI NIL LAMBDA BEGIN END SHADOW REC UNDERSCORE LBRACKET
+       RBRACKET ATSIGN STRINGDELIM LBRACKETSPACE
 
 %right SEMI
 %left COLON COLONEQ
@@ -27,14 +34,47 @@ const :
   | TRUE { EBool(true, full_span()) }
   | FALSE { EBool(false, full_span()) }
   | NIL %prec SEMI { ENil(full_span()) }
+  | STRINGCONTENT {
+    let span = full_span () in
+    let str = $1 in
+    let rec parse_chars i acc =
+      if i >= String.length str then List.rev acc else
+      match str.[i] with
+      | '\\' when i + 1 < String.length str && str.[i + 1] = '<' ->
+          let j = try String.index_from str (i + 2) '>' with Not_found -> raise Parsing.Parse_error in
+          let escaped = String.sub str (i + 1) (j - i) in
+          let chars =
+            let len = String.length escaped in
+            let rec loop k acc =
+              if k >= len then List.rev acc
+              else loop (k + 1) (EChar(escaped.[k], span) :: acc)
+            in
+            loop 0 []
+          in
+          parse_chars (j + 1) (List.rev_append chars acc)
+      | '<' ->
+          let j = try String.index_from str (i + 1) '>' with Not_found -> raise Parsing.Parse_error in
+          let name = String.sub str (i + 1) (j - i - 1) in
+          parse_chars (j + 1) (EId(name, span) :: acc)
+      | ch ->
+          parse_chars (i + 1) (EChar(ch, span) :: acc)
+    in
+    EString(parse_chars 0 [], span)
+  }
 
 prim1 :
   | ADD1 { Add1 }
   | SUB1 { Sub1 }
   | NOT { Not }
+  | INTTOSTRING { IntToString }
+  | STRINGTOINT { StringToInt }
   | PRINT { Print }
   | ISBOOL { IsBool }
   | ISNUM { IsNum }
+  | ISTUPLE { IsTuple }
+  | ISDICT { IsDict }
+  | ISNIL { IsNil }
+  | ISSTRING { IsString }
   | ISTUPLE { IsTuple }
   | PRINTSTACK { PrintStack }
 
@@ -66,6 +106,14 @@ tuple_expr :
   | LPARENNOSPACE expr COMMA exprs RPAREN { ETuple($2::$4, full_span()) }
   | LPARENSPACE expr COMMA exprs RPAREN { ETuple($2::$4, full_span()) }
 
+dict_expr : 
+  | LBRACKET RBRACKET { EDict([], full_span()) }
+  | LBRACKETSPACE RBRACKET { EDict([], full_span()) }
+  | LBRACKET expr COLON expr RPAREN { EDict([($2, $4)], full_span()) }
+  | LBRACKETSPACE expr COLON expr RPAREN { EDict([($2, $4)], full_span()) }
+  | LBRACKET expr COLON expr COMMA exprs RPAREN { EDict([($2, $4)::$6], full_span()) }
+  | LBRACKETSPACE expr COLON expr COMMA exprs RPAREN { EDict([($2, $4)::$6], full_span()) }
+
 id :
   | ID %prec COLON { EId($1, full_span()) }
 
@@ -96,7 +144,10 @@ binop_operand :
   | prim1 LPARENNOSPACE expr RPAREN { EPrim1($1, $3, full_span()) }
   // Tuples
   | tuple_expr { $1 }
+  | dict_expr { $1 }
   | binop_operand LBRACK expr RBRACK { EGetItem($1, $3, full_span()) }
+  // QUESTION: Should the atsign be defined in binop_expr? Or only contain binop_operand? 
+  | expr ATSIGN expr { EStrConcat ($1, $3, full_span()) }
   // Function calls
   | binop_operand LPARENNOSPACE exprs RPAREN %prec LPARENNOSPACE {
       let kind = match $1 with

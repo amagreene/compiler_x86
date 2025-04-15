@@ -20,6 +20,8 @@ let signed_int = dec_digit+ | ('-' dec_digit+)
 
 let ident = ['a'-'z' 'A'-'Z' '_']['a'-'z' 'A'-'Z' '0'-'9' '_']*
 
+let string_delim = ['"']
+
 let blank = [' ' '\t']+
 
 let tyident = "'"['a'-'z' 'A'-'Z' '_']['a'-'z' 'A'-'Z' '0'-'9' '_']*
@@ -30,6 +32,8 @@ rule token = parse
   | '#' [^ '\n']+ { token lexbuf }
   | blank "(" { LPARENSPACE }
   | '\n' "(" { ignore_new_line lexbuf; LPARENSPACE }
+  | blank "{" { LBRACKETSPACE }
+  | '\n' "{" { ignore_new_line lexbuf; LBRACKETSPACE }
   | blank "<=" { LESSEQ }
   | '\n' "<=" { ignore_new_line lexbuf; LESSEQ }
   | blank "<" { LESSSPACE }
@@ -49,8 +53,13 @@ rule token = parse
   | "istuple" { ISTUPLE }
   | "isbool" { ISBOOL }
   | "isnum" { ISNUM }
+  | "isnil" { ISNIL }
+  | "isdict" { ISDICT }
+  | "isstring" { ISSTRING }
   | "add1" { ADD1 }
   | "sub1" { SUB1 }
+  | "toString" { INTTOSTRING}
+  | "toInt" { STRINGTOINT}
   | "lambda" { LAMBDA }
   | "λ" { LAMBDA }
   | "if" { IF }
@@ -62,6 +71,9 @@ rule token = parse
   | "," { COMMA }
   | "(" { LPARENNOSPACE }
   | ")" { RPAREN }
+  | "{" { LBRACKET }
+  | "}" { RBRACKET }
+  | "@" { ATSIGN }
   | "[" { LBRACK }
   | "]" { RBRACK }
   | "+" { PLUS }
@@ -82,5 +94,11 @@ rule token = parse
   | "shadow" { SHADOW }
   | ident as x { if x = "_" then UNDERSCORE else ID x }
   | eof { EOF }
+  | '"' { STRINGDELIM; string lexbuf }
   | _ as c { failwith (sprintf "Unrecognized character: %c" c) }
 
+and string = parse 
+ | '"' { STRINGDELIM; token lexbuf }
+ | ([^ '"' '\\'] | '\\' .)+ as s { STRINGCONTENT s; string lexbuf }
+
+ 
