@@ -1,20 +1,21 @@
 1. Change CTuple to use HeapTag Value (redefined in the main.c file but not compile.c file)
-2. Change CTuple to have the first block be the "Type of thing it is"
+2. Change CTuple/CLambda to have the first block be the "Type of thing it is"
         a. probably should define those values as constant values 
 3. Change IsTuple implementation to check if heap_thing, then check first block is correct value 
 4. Change CGetItem / CSetItem to coorespond with new block structure for tuples 
-5. Change equal/print to work with new tag values 
-6. Make parsing work for CString, CDict, etc.
-7. Implement CString in Assembly 
-8. Implement CDict in Assembly
-9. Implement IsDict 
-10. Implement IsString 
-11. Make CGetItem work for dictionaries and strings
-12. Implement KeyInDict
-13. Implement CSetItem for dictionary 
-14. Implement StringToInt 
-15. Implenment IntToString
-16. Make garbage collection work with new tag values for stuff 
+5. Change CApp to correspond with new block structure
+6. Change equal/print to work with new tag values 
+7. Make parsing work for CString, CDict, etc.
+8. Implement CString in Assembly 
+9. Implement CDict in Assembly
+10. Implement IsDict 
+11. Implement IsString 
+12. Make CGetItem work for dictionaries and strings
+13. Implement KeyInDict
+14. Implement CSetItem for dictionary 
+15. Implement StringToInt 
+16. Implenment IntToString
+17. Make garbage collection work with new tag values for stuff 
 
 
 let x = "world" in "hello <x>" 

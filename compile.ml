@@ -47,6 +47,12 @@ let print_tag_envt_of_name_envt (env : ((tag * (string * int) list) list)) =
   ) env in
   Printf.printf "[%s]\n" (String.concat "; " entries) *)
 
+let size_index = 1
+
+let meta_data_index = 0
+
+let heap_bottom = RegOffset ( 0, RSP)
+
 let const_true = HexConst 0xFFFFFFFFFFFFFFFFL
 
 let const_false = HexConst 0x7FFFFFFFFFFFFFFFL
@@ -61,21 +67,27 @@ let num_tag = 0x0000000000000000L
 
 let num_tag_mask = 0x0000000000000001L
 
-let closure_tag = 0x0000000000000005L
+let heap_tag = 0x0000000000000005L
 
 let closure_tag_mask = 0x0000000000000007L
 
-let heap_tag = 0x0000000000000001L
+let char_tag = 0x0000000000000007L
+
+let char_tag_mask = 0x000000000000000FL
+
+let nil_tag = 0x0000000000000001L
+
+let nil_tag_mask = 0x000000000000000FL
 
 let heap_tag_mask = 0x0000000000000007L
-
-let nil_tag = HexConst heap_tag
 
 let tuple_md = 0x0000000000000002L
 
 let string_md = 0x0000000000000004L
 
 let dict_md = 0x0000000000000006L
+
+let closure_md = 0x000000000000000CL
 
 let err_COMP_NOT_NUM = 1L
 
@@ -1752,18 +1764,18 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let free_variables = StringSet.elements free_variables_set in
       let num_free_vars = List.length free_variables in
       let padding =
-        if num_free_vars mod 2 = 1 then
+        if num_free_vars mod 2 = 0 then
           1
         else
           0
       in
-      let heap_addition = Int64.of_int ((3 + num_free_vars + padding) * word_size) in
+      let heap_addition = Int64.of_int ((4 + num_free_vars + padding) * word_size) in
       let move_args_into_closure_instr =
         List.concat
           (List.mapi
              (fun i arg ->
                let arg_mov_value = find current_env arg in
-               let reg15_offset = 3 + i in
+               let reg15_offset = 4 + i in
                match arg_mov_value with
                | Reg R15 ->
                    [ ILineComment (sprintf "moving in closure as var: %s" arg);
@@ -1789,10 +1801,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             let new_closure_index = old_closure_index + 1 in
             let new_stack_slot = old_stack_slot - 1 in
             (new_instr, new_closure_index, new_stack_slot, new_env) )
-          ([], 3, -1, []) free_variables
+          ([], 4, -1, []) free_variables
       in
       let valid_env = new_env @ lambda_env in
-      let total_heap_alignment = (3 + num_free_vars + padding) * word_size in
+      let total_heap_alignment = (4 + num_free_vars + padding) * word_size in
       (* FIXME: reserve heap_addition lambda_tag *)
       let garbage_collection = [] in
       (* stack alignment must be odd, so stack_size should be even (since RBP is on stack already) *)
@@ -1816,7 +1828,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       @ [ISub (Reg RSP, Const stack_size); ILineComment "Cleaning stack"]
       @ clean_stack_func stack_size_in_words
       @ [ ILineComment "Adding address of the end of the heap to the top of stack";
-          IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Reg RDI);
+          IMov (Sized (QWORD_PTR, heap_bottom), Reg RDI);
           (* move end of heap pointer to beginning of stack *)
           ILineComment "starting function execution" ]
       @ compile_aexpr body overall_env valid_env (List.length args) false
@@ -1826,7 +1838,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       @ [ ILineComment "checking for out of memory before creating closure";
           IMov (Reg R11, Const heap_addition);
           IAdd (Reg R11, Reg heap_reg);
-          IMov (Reg R10, RegOffset (0, RSP));
+          IMov (Reg R10, heap_bottom);
           ICmp (Reg R11, Reg R10);
           IMov (Reg RSI, Const 5000000000L);
           IJg (Label err_out_of_memory);
@@ -1834,18 +1846,17 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           (* The number of args that a lambda takes in will be stored a a SNAKEVAL, 
                not as its actual value. This avoids these values being confused as pointers 
                during garbage collection. *)
-          IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const (Int64.of_int (args_length * 2)));
+          IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const closure_md);
+          IMov (Sized (QWORD_PTR, RegOffset (1, heap_reg)), Const (Int64.of_int (args_length * 2)));
           ILea (Reg scratch_reg, RelLabel temp_name_start);
-          IMov (Sized (QWORD_PTR, RegOffset (1, heap_reg)), Reg scratch_reg);
-          IMov (Sized (QWORD_PTR, RegOffset (2, heap_reg)), Const (Int64.of_int (num_free_vars * 2)))
+          IMov (Sized (QWORD_PTR, RegOffset (2, heap_reg)), Reg scratch_reg);
+          IMov (Sized (QWORD_PTR, RegOffset (3, heap_reg)), Const (Int64.of_int (num_free_vars * 2)))
         ]
       @ move_args_into_closure_instr
-      @ [ ILineComment "create closure";
+      @ [ ILineComment "create closure as a heap thing";
           IMov (Reg RAX, Reg heap_reg);
-          IAdd (Reg RAX, Const closure_tag);
+          IAdd (Reg RAX, Const heap_tag);
           IAdd (Reg heap_reg, Const (Int64.of_int total_heap_alignment)) ]
-      (* IAdd (Reg heap_reg, Const (Int64.of_int (3 + num_free_vars))); 
-          IAdd (Reg heap_reg, Const (Int64.of_int padding_value)); ] *)
   | CIf (cond, thn, els, tag) ->
       let then_branch_label = sprintf "then_%d" tag in
       let end_label = sprintf "end_%d" tag in
@@ -1904,6 +1915,19 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg RAX, Reg R11);
             IMov (Reg R11, const_false);
             IOr (Reg RAX, Reg R11) ]
+      | IsChar ->
+          [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
+            IMov (Reg RAX, e_reg);
+            IMov (Reg R11, HexConst char_tag_mask);
+            IAnd (Reg RAX, Reg R11);
+            (* preserves only last tagged bits *)
+            IMov (Reg R11, Const 1L);
+            IMov (Reg CL, Reg AL);
+            IShl (Reg R11, Reg CL);
+            IShl (Reg R11, Const (Int64.sub 63L char_tag));
+            IMov (Reg RAX, Reg R11);
+            IMov (Reg R11, const_false);
+            IOr (Reg RAX, Reg R11) ]
       | IsNum ->
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
             IMov (Reg RAX, e_reg);
@@ -1933,7 +1957,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               (* untag address and get the first block *)
               IMov (Reg scratch_reg, e_reg);
               ISub (Reg scratch_reg, Const heap_tag_mask);
-              IMov (Reg scratch_reg, RegOffset (0, scratch_reg));
+              IMov (Reg scratch_reg, RegOffset (meta_data_index, scratch_reg));
               (* return true if equals the tuple_md, false otherwise *)
               IMov (Reg R10, const_true);
               IMov (Reg RAX, Reg R10);
@@ -1957,7 +1981,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               (* untag address and get the first block *)
               IMov (Reg scratch_reg, e_reg);
               ISub (Reg scratch_reg, Const heap_tag_mask);
-              IMov (Reg scratch_reg, RegOffset (0, scratch_reg));
+              IMov (Reg scratch_reg, RegOffset (meta_data_index, scratch_reg));
               (* return true if equals the tuple_md, false otherwise *)
               IMov (Reg R10, const_true);
               IMov (Reg RAX, Reg R10);
@@ -1970,16 +1994,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           is_heap_item @ is_dict
       | IsNil ->
           let end_label = sprintf "end_heap_item_%d" tag in
-          let is_heap_item =
-            compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
-          in
           let is_nil =
             [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
-              IMov (Reg scratch_reg, const_true);
-              ICmp (Reg RAX, Reg scratch_reg);
-              IJne (Label end_label);
               IMov (Reg scratch_reg, e_reg);
-              ISub (Reg scratch_reg, nil_tag);
+              ISub (Reg scratch_reg, Const nil_tag);
               IMov (Reg R10, const_true);
               IMov (Reg RAX, Reg R10);
               ICmp (Reg scratch_reg, Const nil_address);
@@ -1987,8 +2005,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               IMov (Reg R10, const_false);
               IMov (Reg RAX, Reg R10);
               ILabel end_label ]
-          in
-          is_heap_item @ is_nil
+          in is_nil
       | IsHeapItem ->
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
             IMov (Reg RAX, e_reg);
@@ -2015,8 +2032,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               (* untag address and get the first block *)
               IMov (Reg scratch_reg, e_reg);
               ISub (Reg scratch_reg, Const heap_tag_mask);
-              IMov (Reg scratch_reg, RegOffset (0, scratch_reg));
-              (* return true if equals the tuple_md, false otherwise *)
+              IMov (Reg scratch_reg, RegOffset (meta_data_index, scratch_reg));
+              (* return true if equals the string_md, false otherwise *)
               IMov (Reg R10, const_true);
               IMov (Reg RAX, Reg R10);
               ICmp (Reg scratch_reg, Const string_md);
@@ -2137,8 +2154,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       | CheckSize ->
           [ ILineComment "checking that tuple (arg1) matches expected size (arg2)";
             IMov (Reg RAX, e_reg_1);
-            ISub (Reg RAX, Const tuple_tag);
-            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
+            ISub (Reg RAX, Const heap_tag);
+            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, RAX)));
             (* getting size *)
             IMov (Reg R11, e_reg_2);
             (* number is not a snakeval *)
@@ -2196,19 +2213,24 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         IMov (Reg RSI, compiled_lambda);
         IMov (Reg RAX, compiled_lambda);
         IMov (Reg scratch_reg, Reg RAX);
-        IAnd (Reg scratch_reg, HexConst closure_tag_mask);
-        ICmp (Reg scratch_reg, HexConst closure_tag);
+        IAnd (Reg scratch_reg, HexConst heap_tag_mask);
+        ICmp (Reg scratch_reg, HexConst heap_tag);
+        IJne (Label err_call_not_closure);
+        (* check that the meta data block holds the closure_md*)
+        ISub (Reg scratch_reg, HexConst heap_tag);
+        IMov (Reg scratch_reg, RegOffset(meta_data_index, scratch_reg));
+        ICmp (Reg scratch_reg, HexConst closure_md);
         IJne (Label err_call_not_closure);
         (* untag closure *)
-        ISub (Reg RAX, HexConst closure_tag);
+        ISub (Reg RAX, HexConst heap_tag);
         (* Will be comparing the arity to the SNAKEVAL, not the actual value as that is how
                it is stored in the closure *)
         ILineComment (sprintf "checking arity for %s" func_name);
-        ICmp (Sized (QWORD_PTR, RegOffset (0, RAX)), arg_length);
+        ICmp (Sized (QWORD_PTR, RegOffset (size_index, RAX)), arg_length);
         IMov (Reg RSI, arg_length);
         IJne (Label err_call_arity);
         ILineComment "moving heap_end_addr to rdi";
-        IMov (Reg RDI, RegOffset (0, RSP));
+        IMov (Reg RDI, heap_bottom);
         ILineComment "making function call" ]
       @ buffer_arg @ actual_moving_args
       @ [ ILineComment "moving the compiled_lambda";
@@ -2235,7 +2257,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
   | CTuple (tuple_values, t_tag) ->
       let og_tuple_size = List.length tuple_values in
-      let mov_r15_val = og_tuple_size + 1 in
+      let mov_r15_val = og_tuple_size + 2 in
       let padding =
         if og_tuple_size mod 2 = 0 then
           1
@@ -2243,8 +2265,14 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           0
       in
       let total_moving = (mov_r15_val + padding) * word_size in
+      (* store size as a SNAKE_VAL *)
       let tuple_size = Int64.of_int (2 * og_tuple_size) in
-      let size_header = [IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const tuple_size)] in
+      let meta_data_header =
+        [IMov (Sized (QWORD_PTR, RegOffset (meta_data_index, heap_reg)), Const tuple_md)]
+      in
+      let size_header =
+        [IMov (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const tuple_size)]
+      in
       let create_tuple_instr, _ =
         List.fold_left
           (fun (current_instr, index) tuple_val ->
@@ -2254,7 +2282,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                 IMov (Sized (QWORD_PTR, RegOffset (index, heap_reg)), Reg R11) ]
             in
             (current_instr @ new_mov_instr, index + 1) )
-          ([], 1) tuple_values
+          ([], 2) tuple_values
       in
       (* FIXME: reserve (Int64.of_int total_moving) t_tag *)
       let garbage_collection = [] in
@@ -2263,17 +2291,18 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ILineComment "checking for out of memory";
           IMov (Reg R11, Const (Int64.of_int total_moving));
           IAdd (Reg R11, Reg heap_reg);
-          IMov (Reg R10, RegOffset (0, RSP));
+          IMov (Reg R10, heap_bottom);
           ICmp (Reg R11, Reg R10);
           IMov (Reg RSI, Const (Int64.of_int (mov_r15_val * 2)));
           IJg (Label err_out_of_memory) ]
       in
       let postlude =
         [ IMov (Reg RAX, Reg heap_reg);
-          IAdd (Reg RAX, Const tuple_tag);
+          IAdd (Reg RAX, Const heap_tag);
           IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
       in
-      garbage_collection @ checking_out_of_mem @ size_header @ create_tuple_instr @ postlude
+      garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_tuple_instr
+      @ postlude
   | CString (chars, tag) -> failwith "TODO"
   | CDict (items, tag) -> failwith "TODO"
   | CKeyInDict (dict, item, tag) -> failwith "TODO"
@@ -2295,8 +2324,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IJe (Label expected_tuple_label);
             ILineComment "checking if tuple is nil";
             IMov (Reg RAX, compile_tuple);
-            ISub (Reg RAX, Const tuple_tag);
-            IMov (Reg R11, HexConst nil_address);
+            IMov (Reg scratch_reg, HexConst nil_tag_mask);
+            IAnd (Reg RAX, Reg scratch_reg);
+            IMov (Reg R11, HexConst nil_tag);
             ICmp (Reg RAX, Reg R11);
             IJe (Label err_nil_deref);
             IMov (Reg RSI, compile_index);
@@ -2317,9 +2347,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             ILineComment "checking if index too big";
             ILineComment "getting list size";
             IMov (Reg RAX, compile_tuple);
-            ISub (Reg RAX, Const tuple_tag);
+            ISub (Reg RAX, Const heap_tag);
             (* SIZE is now SNAKE_VAL (so twice the actual size) *)
-            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
+            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, RAX)));
             IShr (Reg RAX, Const 1L);
             IMov (Reg R11, compile_index);
             IShr (Reg R11, Const 1L);
@@ -2331,20 +2361,24 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | CGetItem _ ->
             [ ILineComment "accessing tuple at index";
               IMov (Reg RAX, compile_tuple);
-              ISub (Reg RAX, Const tuple_tag);
+              ISub (Reg RAX, Const heap_tag);
               IMov (Reg R11, compile_index);
               IShr (Reg R11, Const 1L);
+              (* add one because of the meta data block *)
+              IAdd (Reg R11, Const 1L);
               IMov (Reg RAX, Sized (QWORD_PTR, RegOffsetReg (RAX, R11, word_size, word_size))) ]
         | CSetItem (_, _, new_val, _) ->
             let compile_new_val = compile_imm new_val current_env in
             [ ILineComment "mutating tuple at index";
               IMov (Reg RAX, compile_tuple);
               IMov (Reg RDX, compile_new_val);
-              ISub (Reg RAX, Const tuple_tag);
+              ISub (Reg RAX, Const heap_tag);
               IMov (Reg R11, compile_index);
               IShr (Reg R11, Const 1L);
+              (* add one because of the meta data block *)
+              IAdd (Reg R11, Const 1L);
               IMov (RegOffsetReg (RAX, R11, word_size, word_size), Reg RDX);
-              IAdd (Reg RAX, Const tuple_tag);
+              IAdd (Reg RAX, Const heap_tag);
               IMov (Reg RAX, Reg RDX) ]
         | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
       in
@@ -2358,10 +2392,10 @@ and compile_imm e env =
   | ImmBool (true, _) -> const_true
   | ImmBool (false, _) -> const_false
   | ImmId (x, _) -> find env x
-  | ImmNil _ -> HexConst (Int64.add nil_address tuple_tag)
+  | ImmNil _ -> HexConst (Int64.add nil_address nil_tag)
   | ImmChar (c, _) ->
       let char_code = Int64.of_int (Char.code c) in
-      Const (Int64.add (Int64.shift_left char_code 3) tuple_tag)
+      Const (Int64.add (Int64.shift_left char_code 4) char_tag)
 
 and args_help args regs =
   match (args, regs) with
@@ -2535,7 +2569,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
           IMov (Reg scratch_reg, Reg RSI);
           IMul (Reg scratch_reg, Const 8L);
           IAdd (Reg scratch_reg, Reg RDI);
-          IMov (Sized (QWORD_PTR, RegOffset (0, RSP)), Reg scratch_reg) ]
+          IMov (Sized (QWORD_PTR, heap_bottom), Reg scratch_reg) ]
       in
       let set_stack_bottom =
         [ ILineComment "saving the bottom of the stack";

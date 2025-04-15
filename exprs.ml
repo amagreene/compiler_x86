@@ -24,6 +24,7 @@ type prim1 =
   | IsDict
   | IsNil
   | IsString
+  | IsChar
   | Not
   | PrintStack
   | IntToString
