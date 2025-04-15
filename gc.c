@@ -8,14 +8,14 @@ typedef uint64_t SNAKEVAL;
 
 void printHelp(FILE* out, SNAKEVAL val);
 extern uint64_t NUM_TAG_MASK;
-extern uint64_t CLOSURE_TAG_MASK;
-extern uint64_t TUPLE_TAG_MASK;
+extern uint64_t CLOSURE_MD_MASK;
+extern uint64_t TUPLE_MD_MASK;
 extern uint64_t FWD_PTR_TAG_MASK;
 extern uint64_t BOOL_TAG_MASK;
 extern uint64_t NUM_TAG;
 extern uint64_t BOOL_TAG;
-extern uint64_t CLOSURE_TAG;
-extern uint64_t TUPLE_TAG;
+extern uint64_t CLOSURE_MD;
+extern uint64_t TUPLE_MD;
 extern uint64_t FWD_PTR_TAG;
 extern uint64_t NIL;
 extern uint64_t tupleCounter;
@@ -30,7 +30,7 @@ extern uint64_t BOOL_TRUE;
 
 void naive_print_heap(uint64_t* heap, uint64_t* heap_end) {
   for(uint64_t i = 0; i < 20; i += 1) {
-    printf("  %lu/%p: %p (%lu)\n", i, (heap + i), (uint64_t*)(*(heap + i)), *(heap + i));
+    printf("  %llu/%p: %p (%llu)\n", i, (heap + i), (uint64_t*)(*(heap + i)), *(heap + i));
   }
   printf("\n");
 }
@@ -93,9 +93,9 @@ void smarter_print_heap(uint64_t* from_start, uint64_t* from_end, uint64_t* to_s
 uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top) {
 
   // if it's a closure
-  if ((garter_val_addr & CLOSURE_TAG_MASK) == CLOSURE_TAG) {
+  if ((garter_val_addr & CLOSURE_MD_MASK) == CLOSURE_MD) {
     // get the closure_addr
-    uint64_t* closure_addr = (uint64_t*)(garter_val_addr - CLOSURE_TAG);
+    uint64_t* closure_addr = (uint64_t*)(garter_val_addr - CLOSURE_MD);
     if (closure_addr == NULL) {
       return garter_val_addr;
     }
@@ -103,7 +103,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     // get the tuple_addr
     if ((*closure_addr & FWD_PTR_TAG_MASK) == FWD_PTR_TAG) {
       uint64_t* thing_addr = (uint64_t*)(closure_addr[0] - FWD_PTR_TAG);
-      garter_val_addr = (uint64_t)thing_addr | TUPLE_TAG;
+      garter_val_addr = (uint64_t)thing_addr | TUPLE_MD;
       return garter_val_addr;
     }
 
@@ -115,17 +115,17 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     memcpy(*heap_top, closure_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
-    garter_val_addr = (uint64_t)*heap_top | CLOSURE_TAG;
+    garter_val_addr = (uint64_t)*heap_top | CLOSURE_MD;
 
     // replace the value at the old_tuple_heap with a new forwarding pointer to heap_top
-    uint64_t* new_forwarding_pointer = (uint64_t*)((uint64_t)*heap_top | CLOSURE_TAG);
+    uint64_t* new_forwarding_pointer = (uint64_t*)((uint64_t)*heap_top | CLOSURE_MD);
     closure_addr = new_forwarding_pointer;
 
     // increment heap_top value
     *heap_top += total_closure_size;
 
     // for each item in the tuple at the new location, recursively call copy_if_needed
-    uint64_t* new_location = (uint64_t*)(garter_val_addr - TUPLE_TAG);
+    uint64_t* new_location = (uint64_t*)(garter_val_addr - TUPLE_MD);
     for (int i = 0; i < closure_free_vars + 3; i++) {
       uint64_t closure_item = new_location[i];
       new_location[i] = copy_if_needed_heap_item(closure_item, heap_top);
@@ -133,9 +133,9 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
   }
 
   // if it's a tuple
-  else if ((garter_val_addr & TUPLE_TAG_MASK) == TUPLE_TAG) {
+  else if ((garter_val_addr & TUPLE_MD_MASK) == TUPLE_MD) {
     // get the tuple_addr
-    uint64_t* tuple_addr = (uint64_t*)(garter_val_addr - TUPLE_TAG);
+    uint64_t* tuple_addr = (uint64_t*)(garter_val_addr - TUPLE_MD);
 
     if (tuple_addr == NULL) {
       return garter_val_addr;
@@ -143,7 +143,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
 
     if ((*tuple_addr & FWD_PTR_TAG_MASK) == FWD_PTR_TAG) {
       uint64_t* thing_addr = (uint64_t*)(tuple_addr[0] - FWD_PTR_TAG);
-      garter_val_addr = (uint64_t)thing_addr | TUPLE_TAG;
+      garter_val_addr = (uint64_t)thing_addr | TUPLE_MD;
       return garter_val_addr;
     }
 
@@ -155,7 +155,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     memcpy(*heap_top, tuple_addr, heap_allocation_size);
 
     // update the garter_val_addr with the value of heap_top
-    garter_val_addr = (uint64_t)*heap_top | TUPLE_TAG;
+    garter_val_addr = (uint64_t)*heap_top | TUPLE_MD;
 
     // replace the value at the old_tuple_heap with a new forwarding pointer to heap_top
     uint64_t* new_forwarding_pointer = (uint64_t*)((uint64_t)*heap_top | FWD_PTR_TAG);
@@ -165,7 +165,7 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
     *heap_top += total_tuple_size;
 
     // for each item in the tuple at the new location, recursively call copy_if_needed
-    uint64_t* new_location = (uint64_t*)(garter_val_addr - TUPLE_TAG);
+    uint64_t* new_location = (uint64_t*)(garter_val_addr - TUPLE_MD);
     for (int i = 0; i < tuple_size; i++) {
       uint64_t tuple_value = new_location[i + 1];
       new_location[i + 1] = copy_if_needed_heap_item(tuple_value, heap_top);
@@ -196,9 +196,9 @@ uint64_t copy_if_needed_heap_item(uint64_t garter_val_addr, uint64_t** heap_top)
 uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
   uint64_t thing_at_garter_addr = *garter_val_addr;
 
-  if ((thing_at_garter_addr & CLOSURE_TAG_MASK) == CLOSURE_TAG) {
+  if ((thing_at_garter_addr & CLOSURE_MD_MASK) == CLOSURE_MD) {
     // get the closure_addr
-    uint64_t* closure_addr = (uint64_t*)(*garter_val_addr - CLOSURE_TAG);
+    uint64_t* closure_addr = (uint64_t*)(*garter_val_addr - CLOSURE_MD);
 
     if (closure_addr == NULL) {
       return heap_top;
@@ -212,7 +212,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     memcpy(heap_top, closure_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
-    *garter_val_addr = (uint64_t)heap_top | CLOSURE_TAG;
+    *garter_val_addr = (uint64_t)heap_top | CLOSURE_MD;
 
     // replace the value at the old_tuple_heap with a new forwarding pointer to heap_top
     uint64_t new_forwarding_pointer = ((uint64_t)heap_top | FWD_PTR_TAG);
@@ -222,7 +222,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     heap_top += total_closure_size;
 
     // for each item in the tuple at the new location, recursively call copy_if_needed
-    uint64_t* new_location = (uint64_t*)(*garter_val_addr - CLOSURE_TAG);
+    uint64_t* new_location = (uint64_t*)(*garter_val_addr - CLOSURE_MD);
     for (int i = 0; i < closure_free_vars; i++) {
       uint64_t closure_item = new_location[i + 3];
       new_location[i + 3] = copy_if_needed_heap_item(closure_item, &heap_top);
@@ -230,9 +230,9 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
   }
 
   // if it's a tuple
-  if ((thing_at_garter_addr & TUPLE_TAG_MASK) == TUPLE_TAG) {
+  if ((thing_at_garter_addr & TUPLE_MD_MASK) == TUPLE_MD) {
     // get the tuple_addr
-    uint64_t* tuple_addr = (uint64_t*)(*garter_val_addr - TUPLE_TAG);
+    uint64_t* tuple_addr = (uint64_t*)(*garter_val_addr - TUPLE_MD);
 
     if (tuple_addr == NULL) {
       return heap_top;
@@ -252,7 +252,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     memcpy(heap_top, tuple_addr, heap_allocation_size);
 
     // update the garter_vall_addr with the value of heap_top
-    *garter_val_addr = (uint64_t)heap_top | TUPLE_TAG;
+    *garter_val_addr = (uint64_t)heap_top | TUPLE_MD;
 
     // replace the value at the old_tuple_heap with a new forwarding pointer to heap_top
     uint64_t new_forwarding_pointer = ((uint64_t)heap_top | FWD_PTR_TAG);
@@ -262,7 +262,7 @@ uint64_t* copy_if_needed(uint64_t* garter_val_addr, uint64_t* heap_top) {
     heap_top += total_tuple_size;
 
     // for each item in the tuple at the new location, recursively call copy_if_needed
-    uint64_t* new_location = (uint64_t*)(*garter_val_addr - TUPLE_TAG);
+    uint64_t* new_location = (uint64_t*)(*garter_val_addr - TUPLE_MD);
     for (int i = 0; i < tuple_size + 1; i++) {
       uint64_t tuple_item = new_location[i];
       new_location[i] = copy_if_needed_heap_item(tuple_item, &heap_top);

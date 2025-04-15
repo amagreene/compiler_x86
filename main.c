@@ -24,7 +24,6 @@ const uint64_t BOOL_TAG         = 0x000000000000000F;
 const uint64_t HEAP_TAG         = 0x0000000000000005;
 const uint64_t CHAR_TAG         = 0x0000000000000007;
 const uint64_t FWD_PTR_TAG      = 0x0000000000000003;
-const uint64_t CLOSURE_TAG      = 0x0000000000000005;
 
 // CONSTANTS
 const uint64_t BOOL_TRUE        = 0xFFFFFFFFFFFFFFFF;
@@ -32,9 +31,11 @@ const uint64_t BOOL_FALSE       = 0x7FFFFFFFFFFFFFFF;
 const uint64_t NIL              = ((uint64_t)NULL | HEAP_TAG); // TODO: FIXME
 
 // HEAP METADATA
-const uint64_t TUPLE_MD    = 0x0000000000000002;
-const uint64_t STRING_MD   = 0x0000000000000004;
-const uint64_t DICT_MD     = 0x0000000000000006;
+const uint64_t TUPLE_MD         = 0x0000000000000002;
+const uint64_t STRING_MD        = 0x0000000000000004;
+const uint64_t DICT_MD          = 0x0000000000000006;
+const uint64_t CLOSURE_MD       = 0x0000000000000008;
+
 
 // MASKS
 const uint64_t NUM_TAG_MASK     = 0x0000000000000001;
@@ -43,6 +44,8 @@ const uint64_t FWD_PTR_TAG_MASK = 0x0000000000000007;
 const uint64_t TUPLE_MD_MASK    = 0x0000000000000002;
 const uint64_t STRING_MD_MASK   = 0x0000000000000004;
 const uint64_t DICT_MD_MASK     = 0x0000000000000006;
+const uint64_t CLOSURE_MD_MASK  = 0x000000000000000F;
+
 
 const uint64_t ERR_COMP_NOT_NUM     = 1;
 const uint64_t ERR_ARITH_NOT_NUM    = 2;
@@ -124,9 +127,9 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
       }
     }
     if (found_cached > -1) { continue; }
-    if ((val1 & TUPLE_TAG_MASK) == TUPLE_TAG && (val2 & TUPLE_TAG_MASK) == TUPLE_TAG) {
-      uint64_t *tup1 = (uint64_t*)(val1 - TUPLE_TAG);
-      uint64_t *tup2 = (uint64_t*)(val2 - TUPLE_TAG);
+    if ((val1 & TUPLE_MD_MASK) == TUPLE_MD && (val2 & TUPLE_MD_MASK) == TUPLE_MD) {
+      uint64_t *tup1 = (uint64_t*)(val1 - TUPLE_MD);
+      uint64_t *tup2 = (uint64_t*)(val2 - TUPLE_MD);
       if (tup1[0] != tup2[0]) { ans = BOOL_FALSE; break; }
       int tup_len_actual = tup1[0] / 2;
       size = ensure_cache(&cache, last, size, tup_len_actual);
@@ -154,7 +157,7 @@ void printHelp(FILE *out, SNAKEVAL val) {
     fprintf(out, "nil");
   }
   else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    fprintf(out, "%ld", ((int64_t)val) >> 1);
+    fprintf(out, "%lld", ((int64_t)val) >> 1);
   }
   else if(val == BOOL_TRUE) {
     fprintf(out, "true");
@@ -162,9 +165,9 @@ void printHelp(FILE *out, SNAKEVAL val) {
   else if(val == BOOL_FALSE) {
     fprintf(out, "false");
   }
-  else if ((val & CLOSURE_TAG_MASK) == CLOSURE_TAG) {
-    uint64_t* addr = (uint64_t*)(val - CLOSURE_TAG);
-    fprintf(out, "<function: arity %lu, free vars %lu>", addr[0] / 2, addr[2] / 2);
+  else if ((val & CLOSURE_MD_MASK) == CLOSURE_MD) {
+    uint64_t* addr = (uint64_t*)(val - CLOSURE_MD);
+    fprintf(out, "<function: arity %llu, free vars %llu>", addr[0] / 2, addr[2] / 2);
     // some of this commented-out code may be useful for debugging purposes
 
     /* fprintf(out, "\nClosed-over values:\n"); */
@@ -184,8 +187,8 @@ void printHelp(FILE *out, SNAKEVAL val) {
   /*   fflush(out); */
   /*   return; */
   /* } */
-  else if ((val & TUPLE_TAG_MASK) == TUPLE_TAG) {
-    uint64_t* addr = (uint64_t*)(val - TUPLE_TAG);
+  else if ((val & TUPLE_MD_MASK) == TUPLE_MD) {
+    uint64_t* addr = (uint64_t*)(val - TUPLE_MD);
     // Check whether we've visited this tuple already
     if ((*addr & 0x8000000000000000) != 0) {
       fprintf(out, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF));
@@ -222,19 +225,19 @@ void printHelp(FILE *out, SNAKEVAL val) {
     *(addr) = len * 2; // length is encoded
   }
   else {
-    fprintf(out, "Unknown value: %#018lx", val);
+    fprintf(out, "Unknown value: %#018llx", val);
   }
 }
 
 
 SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) {
-  printf("RSP: %#018lx\t==>  ", (uint64_t)rsp); fflush(stdout);
+  printf("RSP: %#018llx\t==>  ", (uint64_t)rsp); fflush(stdout);
   printHelp(stdout, *rsp); fflush(stdout);
-  printf("\nRBP: %#018lx\t==>  ", (uint64_t)rbp); fflush(stdout);
+  printf("\nRBP: %#018llx\t==>  ", (uint64_t)rbp); fflush(stdout);
   printHelp(stdout, *rbp); fflush(stdout);
-  printf("\n(difference: %lu)\n", (uint64_t)(rsp - rbp)); fflush(stdout);
+  printf("\n(difference: %llu)\n", (uint64_t)(rsp - rbp)); fflush(stdout);
   printHelp(stdout, *rbp); fflush(stdout);
-  printf("\n(difference w. stack_bottom: %lu)\n", (uint64_t)(rsp - STACK_BOTTOM)); fflush(stdout);
+  printf("\n(difference w. stack_bottom: %llu)\n", (uint64_t)(rsp - STACK_BOTTOM)); fflush(stdout);
   // printf("Requested return val: %#018lx\t==> ", (uint64_t)val); fflush(stdout);
   // printHelp(stdout, val); fflush(stdout);
   // printf("\n"); fflush(stdout);
@@ -247,7 +250,7 @@ SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) {
   } else {
     for (uint64_t* cur = rsp; cur < STACK_BOTTOM + 3; cur++) {
       if (cur == STACK_BOTTOM) {
-        printf("BOT %#018lx: %#018llx\t==>  old rbp\n", (uint64_t)cur, *cur); fflush(stdout);
+        printf("BOT %#018llx: %#018llx\t==>  old rbp\n", (uint64_t)cur, *cur); fflush(stdout);
       } else if (cur == rbp) {
         printf("RBP %#018llx: %#018llx\t==>  old rbp\n", (uint64_t)cur, *cur); fflush(stdout);
       } else if (cur == origRsp) {
