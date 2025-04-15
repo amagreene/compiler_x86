@@ -2154,8 +2154,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       | CheckSize ->
           [ ILineComment "checking that tuple (arg1) matches expected size (arg2)";
             IMov (Reg RAX, e_reg_1);
-            ISub (Reg RAX, Const heap_tag);
-            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, RAX)));
+            ISub (Reg RAX, Const tuple_md);
+            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
             (* getting size *)
             IMov (Reg R11, e_reg_2);
             (* number is not a snakeval *)
@@ -2298,7 +2298,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let postlude =
         [ IMov (Reg RAX, Reg heap_reg);
-          IAdd (Reg RAX, Const heap_tag);
+          IAdd (Reg RAX, Const tuple_md);
           IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
       in
       garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_tuple_instr
@@ -2324,9 +2324,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IJe (Label expected_tuple_label);
             ILineComment "checking if tuple is nil";
             IMov (Reg RAX, compile_tuple);
-            IMov (Reg scratch_reg, HexConst nil_tag_mask);
-            IAnd (Reg RAX, Reg scratch_reg);
-            IMov (Reg R11, HexConst nil_tag);
+            ISub (Reg RAX, Const tuple_md);
+            IMov (Reg R11, HexConst nil_address);
             ICmp (Reg RAX, Reg R11);
             IJe (Label err_nil_deref);
             IMov (Reg RSI, compile_index);
@@ -2347,7 +2346,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             ILineComment "checking if index too big";
             ILineComment "getting list size";
             IMov (Reg RAX, compile_tuple);
-            ISub (Reg RAX, Const heap_tag);
+            ISub (Reg RAX, HexConst heap_tag);
             (* SIZE is now SNAKE_VAL (so twice the actual size) *)
             IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, RAX)));
             IShr (Reg RAX, Const 1L);
@@ -2361,7 +2360,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | CGetItem _ ->
             [ ILineComment "accessing tuple at index";
               IMov (Reg RAX, compile_tuple);
-              ISub (Reg RAX, Const heap_tag);
+              ISub (Reg RAX, Const tuple_md);
               IMov (Reg R11, compile_index);
               IShr (Reg R11, Const 1L);
               (* add one because of the meta data block *)
@@ -2372,13 +2371,13 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             [ ILineComment "mutating tuple at index";
               IMov (Reg RAX, compile_tuple);
               IMov (Reg RDX, compile_new_val);
-              ISub (Reg RAX, Const heap_tag);
+              ISub (Reg RAX, Const tuple_md);
               IMov (Reg R11, compile_index);
               IShr (Reg R11, Const 1L);
               (* add one because of the meta data block *)
               IAdd (Reg R11, Const 1L);
               IMov (RegOffsetReg (RAX, R11, word_size, word_size), Reg RDX);
-              IAdd (Reg RAX, Const heap_tag);
+              IAdd (Reg RAX, Const tuple_md);
               IMov (Reg RAX, Reg RDX) ]
         | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
       in
@@ -2392,10 +2391,10 @@ and compile_imm e env =
   | ImmBool (true, _) -> const_true
   | ImmBool (false, _) -> const_false
   | ImmId (x, _) -> find env x
-  | ImmNil _ -> HexConst (Int64.add nil_address nil_tag)
+  | ImmNil _ -> HexConst (Int64.add nil_address tuple_md)
   | ImmChar (c, _) ->
       let char_code = Int64.of_int (Char.code c) in
-      Const (Int64.add (Int64.shift_left char_code 4) char_tag)
+      Const (Int64.add (Int64.shift_left char_code 3) tuple_md)
 
 and args_help args regs =
   match (args, regs) with

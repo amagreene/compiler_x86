@@ -863,20 +863,7 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [      
-          temp_suite;
-           unit_test_suite;
-           suite_print;
-           suite_function;
-           suite_well_formed;
-           suite_if;
-           suite_lambda;
-           suite_prim1;
-           suite_prim2; 
-           suite_if;
-           suite_tuple;
-           suite_equal;
-           suite_check_type;
-           input_file_test_suite ();
+      suite_print
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

@@ -2,17 +2,17 @@
 
 NEW TAGS
 
-|          STACK METADATA TAGS              |
-| ----------------------------------------- |
-| Bit Pattern       | Mask    | Value type            |
-| ----------------- | ------- | --------------------- |
-| 0xWWWWWWW[www0]   | 0x0     | Number                |
-| 0xFFFFFFF[1111]   | 0x7     | True                  |
-| 0x7FFFFFF[1111]   |         | False                 |
-| 0xWWWWWWW[w011]   |         | Forwarding pointer    |
-| 0xWWWWWWW[0111]   |         | Character             |
-| 0xWWWWWWW[w101]   |         | Heap value            |
-| 0x0000000[0001]   |         | Nil                   |
+|                  STACK METADATA TAGS                         |
+| ------------------------------------------------------------ |
+| Bit Pattern       | Hex tag | Mask   | Value type            |
+| ----------------- | ------- | ------ | --------------------- |
+| 0xWWWWWWW[www0]   | 0x0     | 0x1    | Number                |
+| 0xFFFFFFF[1111]   | 0xF     | 0xF    | True                  |
+| 0x7FFFFFF[1111]   | 0xF     | 0xF    | False                 |
+| 0xWWWWWWW[w011]   | 0x3     | 0x7    | Forwarding pointer    |
+| 0xWWWWWWW[0111]   | 0x7     | 0xF    | Character             |
+| 0xWWWWWWW[w101]   | 0x5     | 0x7    | Heap value            |
+| 0x0000000[0001]   | 0x1     | 0xF    | Nil                   |
 
 TODO: maybe ask on piazza about heap value being nil
 
@@ -20,41 +20,87 @@ TODO: maybe ask on piazza about heap value being nil
 tuples 1st index issize
 
 
-|           HEAP METADATA TAGS              |
-| ----------------------------------------- |
-| Bit Pattern       | Value type            |
-| ----------------- | --------------------- |
-| 0x0000000[w010]   | Tuple                 |
-| 0x0000000[0100]   | String                |
-| 0x0000000[w110]   | Dictionary            |
-| 0xWWWWWWW[1100]   | Closure               |
+|                      HEAP METADATA TAGS                      |
+| ------------------------------------------------------------ |
+| Bit Pattern       | Hex tag | Mask   | Value type            |
+| ----------------- | ------- | ------ | --------------------- |
+| 0x0000000[w010]   | 0x2     | 0x7    | Tuple                 |
+| 0x0000000[0100]   | 0x4     | 0xF    | String                |
+| 0x0000000[w110]   | 0x6     | 0x7    | Dictionary            |
+| 0xWWWWWWW[1100]   | 0xC     | 0xF    | Closure               |
 
 
+# Syntax
+
+String concatenation
+```
+"hello" @ "world"
+
+let x = "4", y = "2" in
+    x @ y
+```
+
+Converting integers to a string (runtime function)
+```
+tostring(5)     
+;; --> 5
+```
+
+String interpolation
+```
+let x = 4, y = true, z = "meow" in
+    "hello <x> in <y> seconds <z>"
+;; --> "hello 4 in true seconds meow"
+
+Use backslash to escape <id>
+```
+let x = 4, y = true, z = "meow" in
+    "hello \<x> in \<y> seconds \<z>"
+;; --> "hello <x> in <y> seconds <z>"
+```
+
+Use backslash to escape backslash
+```
+let x = 4, y = true, z = "meow" in
+    "hello \\<x> in \\<y> seconds \\<z>"
+;; --> "hello \4 in \true seconds \meow"
+```
+
+Creating an empty dictionary
+```
+let mydict = {} in
+    ...
+```
+
+Creating a dictionary with items
+```
+let mydict = {"key1": 4, "key2": 5} in
+    ...
+```
+
+Adding a key to a dictionary
+```
+mdict["key1"] := 9
+```
+
+Removing a key from a dictionary (runtime provided function)
+```
+remove(mydict, "key1")
+```
+
+# New Runtime Errors
+
+- creating a dictionary entry with a non-string key
+- calling remove on a dictionary without the given key
+- trying to do string interpolation when the id in the <x> is not defined/in-scope
+- accessing the key in a dictionary which doesn't exist
+- calling tostring on something that isn't an int
 
 
-
-2^6
-
-OLD TAGS
-
-| Bit Pattern       | Value type            |
-| ----------------- | --------------------- |
-| 0xWWWWWWW[www0]   | Number                |
-| 0xFFFFFFF[1111]   | True                  |
-| 0x7FFFFFF[1111]   | False                 |
-| 0xWWWWWWW[w001]   | Tuple                 |
-| 0xWWWWWWW[w101]   | Closure               |
-| 0xWWWWWWW[w011]   | Forwarding pointer    |
-
-
-
-
-
-
-
-
-
-
+# Nice to have things
+tostring(tuple)
+tostring(bool)
+use double quotes and single quotes interchangeably (as long as they match)
 
 
 
@@ -73,7 +119,16 @@ to get the actual character given SNAKEVAL character:
 
 
 
+OLD TAGS
 
+| Bit Pattern       | Value type            |
+| ----------------- | --------------------- |
+| 0xWWWWWWW[www0]   | Number                |
+| 0xFFFFFFF[1111]   | True                  |
+| 0x7FFFFFF[1111]   | False                 |
+| 0xWWWWWWW[w001]   | Tuple                 |
+| 0xWWWWWWW[w101]   | Closure               |
+| 0xWWWWWWW[w011]   | Forwarding pointer    |
 
 
 
