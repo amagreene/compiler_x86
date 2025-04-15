@@ -1,25 +1,28 @@
 TODO: 
+   9. Implement CDict in Assembly
+   10. Implement IsDict 
+   11. Implement IsString 
+   12. Make CGetItem work for dictionaries and strings
+   13. Implement KeyInDict
+   14. Implement CSetItem for dictionary 
+   15. Implement StringToInt 
+   17. Make garbage collection work with new tag values for stuff 
 
-6. Change equal/print to work with new tag values  -- Amanda hw 
+-----------------------------------------------------------------------------------------------------------
+In Progress: 
 
-7. Make parsing work for CString, CDict, etc.
-8. Implement CString in Assembly 
-9. Implement CDict in Assembly
-10. Implement IsDict 
-11. Implement IsString 
-12. Make CGetItem work for dictionaries and strings
-13. Implement KeyInDict
-14. Implement CSetItem for dictionary 
-15. Implement StringToInt 
-16. Implenment IntToString
-17. Make garbage collection work with new tag values for stuff 
+Amanda: 
+   6. Change equal/print to work with new tag values
+   16. Implenment IntToString   
 
-let x = "world" in "hello <x>" 
+Maya: 
+   8. Implement CString in Assembly 
 
-{}
-<> -- format string
+-----------------------------------------------------------------------------------------------------------
+Need to Test:
+   7. Make parsing work for CString, CDict, etc.
 
-
+-----------------------------------------------------------------------------------------------------------
 Finished: 
 
 1. Change CTuple to use HeapTag Value (redefined in the main.c file but not compile.c file)
