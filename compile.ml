@@ -2260,11 +2260,21 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         (InternalCompilerError
            (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
-  | CString (items, tag) | CTuple (items, tag) ->
+  | CString (_, tag) | CTuple (_, tag) | CDict (_, tag) ->
+      let items =
+        match e with
+        | CString (items, _) | CTuple (items, _) -> items
+        | CDict (key_values, _) ->
+            List.fold_left
+              (fun flattened_list (key, value) -> key :: value :: flattened_list)
+              [] key_values
+        | _ -> raise (InternalCompilerError "impossible")
+      in
       let meta_data =
         match e with
         | CString _ -> string_md
         | CTuple _ -> tuple_md
+        | CDict _ -> dict_md
         | _ -> raise (InternalCompilerError "impossible")
       in
       let og_heap_thing_size = List.length items in
@@ -2331,7 +2341,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_list_instr
       @ postlude
-  | CDict (items, tag) -> failwith "TODO"
   | CKeyInDict (dict, item, tag) -> failwith "TODO"
   | CStrConcat (str1, str2, tag) -> failwith "TODO"
   | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
