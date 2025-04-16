@@ -19,6 +19,13 @@ let string_of_op1 op =
   | IsNum -> "isnum"
   | IsBool -> "isbool"
   | IsTuple -> "istuple"
+  | IsHeapItem -> "isheapitem"
+  | IsDict -> "isdict"
+  | IsNil -> "isnil"
+  | IsString -> "isstring"
+  | IsChar -> "ischar"
+  | IntToString -> "inttostring"
+  | StringToInt -> "stringtoint"
 ;;
 
 let name_of_op1 op =
@@ -31,6 +38,13 @@ let name_of_op1 op =
   | IsNum -> "IsNum"
   | IsBool -> "IsBool"
   | IsTuple -> "IsTuple"
+  | IsHeapItem -> "IsHeapItem"
+  | IsDict -> "IsDict"
+  | IsNil -> "IsNil"
+  | IsString -> "IsString"
+  | IsChar -> "IsChar"
+  | IntToString -> "IntToString"
+  | StringToInt -> "StringToInt"
 ;;
 
 let string_of_op2 op =
@@ -106,6 +120,7 @@ and string_of_expr_with (depth : int) (print_a : 'a -> string) (e : 'a expr) : s
     | EBool (b, a) -> string_of_bool b ^ print_a a
     | ENil a -> "nil " ^ print_a a
     | EId (x, a) -> x ^ print_a a
+    | EChar (c, _) -> String.make 1 c
     | EPrim1 (op, e, a) -> sprintf "%s(%s)%s" (string_of_op1 op) (string_of_expr e) (print_a a)
     | EPrim2 (op, left, right, a) ->
         sprintf "(%s %s %s)%s" (string_of_expr left) (string_of_op2 op) (string_of_expr right)
@@ -129,6 +144,18 @@ and string_of_expr_with (depth : int) (print_a : 'a -> string) (e : 'a expr) : s
         let binds_strs = List.map string_of_bind binds in
         let binds_str = List.fold_left ( ^ ) "" (intersperse binds_strs ", ") in
         sprintf "(lam(%s) %s)%s" binds_str (string_of_expr body) (print_a a)
+    | EString (chars, a) ->
+        String.make 1 '"'
+        ^ ExtString.String.join "" (List.map string_of_expr chars)
+        ^ String.make 1 '"'
+        ^ " "
+        ^ print_a a
+    | EDict (items, a) ->
+        "{"
+        ^ ExtString.String.join ", "
+            (List.map (fun (key, value) -> string_of_expr key ^ " : " ^ string_of_expr value) items)
+        ^ "}"
+    | EConcat (str1, str2, a) -> string_of_expr str1 ^ " @ " ^ string_of_expr str2
 ;;
 
 let string_of_expr (e : 'a expr) : string = string_of_expr_with 1000 (fun _ -> "") e
@@ -216,6 +243,17 @@ and string_of_cexpr_with (depth : int) (print_a : 'a -> string) (c : 'a cexpr) :
         sprintf "(lam(%s) %s)%s" (ExtString.String.join ", " args) (string_of_aexpr body)
           (print_a a)
     | CImmExpr i -> string_of_immexpr i
+    | CString (chars, a) ->
+        sprintf "'%s'%s" (ExtString.String.join "" (List.map string_of_immexpr chars)) (print_a a)
+    | CDict (items, a) ->
+        sprintf "{%s}%s"
+          (ExtString.String.join ", "
+             (List.map
+                (fun (key, value) -> string_of_immexpr key ^ " : " ^ string_of_immexpr value)
+                items ) )
+          (print_a a)
+    | CConcat (heap1, heap2, a) ->
+        sprintf "(%s @ %s)%s" (string_of_immexpr heap1) (string_of_immexpr heap2) (print_a a)
 
 and string_of_immexpr_with (print_a : 'a -> string) (i : 'a immexpr) : string =
   match i with
@@ -223,6 +261,7 @@ and string_of_immexpr_with (print_a : 'a -> string) (i : 'a immexpr) : string =
   | ImmNum (n, a) -> Int64.to_string n ^ print_a a
   | ImmBool (b, a) -> string_of_bool b ^ print_a a
   | ImmId (x, a) -> x ^ print_a a
+  | ImmChar (c, _) -> String.make 1 c
 
 and string_of_aprogram_with (depth : int) (print_a : 'a -> string) (p : 'a aprogram) : string =
   match p with
@@ -257,6 +296,8 @@ let indent = 2
 let print_comma_sep fmt = pp_print_string fmt ","; pp_print_space fmt ()
 
 let print_star_sep fmt = pp_print_string fmt " *"; pp_print_space fmt ()
+
+let print_no_sep fmt = pp_print_string fmt ""; pp_print_cut fmt ()
 
 let maybe_angle str =
   if str = "" then
@@ -318,6 +359,27 @@ let rec format_expr (fmt : Format.formatter) (print_a : 'a -> string) (e : 'a ex
   | ETuple (es, a) ->
       open_label fmt "ETuple" (print_a a);
       print_list fmt (fun fmt -> format_expr fmt print_a) es print_comma_sep;
+      close_paren fmt
+  | EString (chars, a) ->
+      open_label fmt "EString" (print_a a);
+      print_list fmt (fun fmt -> format_expr fmt print_a) chars print_no_sep;
+      close_paren fmt
+  | EDict (items, a) ->
+      open_label fmt "EDict" (print_a a);
+      print_list fmt
+        (fun fmt (key, value) ->
+          format_expr fmt print_a key; Format.fprintf fmt " : "; format_expr fmt print_a value )
+        items print_comma_sep;
+      close_brace fmt
+  | EConcat (dict, key, a) ->
+      open_label fmt "EConcat" (print_a a);
+      help dict;
+      print_comma_sep fmt;
+      help key;
+      close_paren fmt
+  | EChar (c, a) ->
+      open_label fmt "EChar" (print_a a);
+      pp_print_string fmt (String.make 1 c);
       close_paren fmt
   | EGetItem (e, idx, a) ->
       open_label fmt "EGetItem" (print_a a);

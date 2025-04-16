@@ -863,7 +863,7 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [      
-      suite_print
+      suite_check_type
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
