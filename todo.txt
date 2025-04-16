@@ -14,12 +14,12 @@ Amanda:
    16. Implenment IntToString   
 
 Maya: 
-   9.  Implement CDict in Assembly
 
 -----------------------------------------------------------------------------------------------------------
 Need to Test:
    7. Make parsing work for CString, CDict, etc.
    8. Implement CString in Assembly 
+   9.  Implement CDict in Assembly
    10. Implement IsDict 
    11. Implement IsString 
 

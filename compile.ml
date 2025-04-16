@@ -125,6 +125,10 @@ let err_UNPACK_TUPLE = 17L
 
 let err_STR_NOT_CHAR = 18L
 
+let err_KEY_NOT_STR = 19L
+
+let err_FIND_NOT_DICT = 20L
+
 (* TODO: ADD new error values *)
 
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
@@ -176,6 +180,10 @@ let err_get_not_tuple = "?err_get_not_tuple"
 let err_set_not_tuple = "?err_set_not_tuple"
 
 let err_str_not_char = "?err_str_not_char"
+
+let err_key_not_str = "?err_str_not_key"
+
+let err_find_not_dict = "?err_find_not_dict"
 
 let heap_end_label = "?HEAP_END"
 
@@ -2308,6 +2316,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                   in
                   let check_result =
                     [ IMov (Reg scratch_reg, const_false);
+                      IMov (Reg RDI, compiled_val);
                       ICmp (Reg RAX, Reg scratch_reg);
                       IJe (Label err_str_not_char) ]
                   in
@@ -2341,7 +2350,61 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_list_instr
       @ postlude
-  | CKeyInDict (dict, item, tag) -> failwith "TODO"
+  | CKeyInDict (dict, key, tag) ->
+      let compiled_dict = compile_imm dict current_env in
+      let compiled_key = compile_imm key current_env in
+      let is_dict =
+        compile_cexpr (CPrim1 (IsDict, dict, tag)) overall_env current_env num_args is_tail
+        @ [ IMov (Reg scratch_reg, const_false);
+            IMov (Reg RDI, compiled_dict);
+            ICmp (Reg scratch_reg, Reg RAX);
+            IJe (Label err_find_not_dict) ]
+      in
+      let is_string =
+        compile_cexpr (CPrim1 (IsString, key, tag)) overall_env current_env num_args is_tail
+        @ [ IMov (Reg scratch_reg, const_false);
+            IMov (Reg RDI, compiled_key);
+            ICmp (Reg scratch_reg, Reg RAX);
+            IJe (Label err_key_not_str) ]
+      in
+      let begin_label = sprintf "key_finding_loop_%d" tag in
+      let end_label = sprintf "end_key_in_dict_%d" tag in
+      let loop_instr =
+        (* we're starting off at index 2*)
+        [ IMov (Reg RDX, Const 4L);
+          ILabel begin_label;
+          ILineComment "Checking that index isn't too big";
+          (* getting the dict size*)
+          IMov (Reg scratch_reg, compiled_dict);
+          IMov (Reg scratch_reg, RegOffset (size_index, scratch_reg));
+          IMov (Reg RAX, const_false);
+          (* comparing it to the index *)
+          ICmp (Reg RDX, Reg scratch_reg);
+          IJge (Label end_label);
+          ILineComment "Checking if key at index equals given key";
+          IMov (Reg scratch_reg, compiled_dict);
+          (* index is in RDX as a SNAKEVAL, so we need to get its actual value*)
+          IMov (Reg R10, Reg RDX);
+          IShr (Reg R10, Const 1L);
+          (* get the value in the dict (scratch_reg) at the index in R10 *)
+          IMov (Reg scratch_reg, RegOffsetReg (scratch_reg, R10, word_size, word_size));
+          ILineComment "Call equal";
+          IMov (Reg RDI, compiled_key);
+          IMov (Reg RSI, Reg scratch_reg);
+          (* saving the value of the index on the stack *)
+          IPush (Reg RDX);
+          IPush (Const 0L);
+          ICall (Label "?equal");
+          (* getting the value of the index back *)
+          IPop (Reg RDX);
+          IPop (Reg RDX);
+          IMov (Reg scratch_reg, const_true);
+          ICmp (Reg scratch_reg, Reg RAX);
+          IJe (Label end_label);
+          IJmp (Label begin_label);
+          ILabel end_label ]
+      in
+      is_dict @ is_string @ loop_instr
   | CStrConcat (str1, str2, tag) -> failwith "TODO"
   | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
       let i_too_small_label, i_too_big_label, expected_tuple_label =
@@ -2545,6 +2608,8 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
        %s:%s\n\
        %s:%s\n\
        %s:%s\n\
+       %s:%s\n\
+       %s:%s\n\
        %s:%s\n"
       err_cmp_not_num
       (to_asm (native_call (Label "?error") [Const err_COMP_NOT_NUM; Reg RSI]))
@@ -2582,6 +2647,10 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
       (to_asm (native_call (Label "?error") [Const err_UNPACK_TUPLE; Reg RSI]))
       err_str_not_char
       (to_asm (native_call (Label "?error") [Const err_STR_NOT_CHAR; Reg RSI]))
+      err_key_not_str
+      (to_asm (native_call (Label "?error") [Const err_KEY_NOT_STR; Reg RSI]))
+      err_find_not_dict
+      (to_asm (native_call (Label "?error") [Const err_FIND_NOT_DICT; Reg RSI]))
   in
   match anfed with
   | AProgram (body, tag) ->
