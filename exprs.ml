@@ -63,8 +63,7 @@ and 'a expr =
   | EDict of ('a expr * 'a expr) list * 'a
   | EGetItem of 'a expr * 'a expr * 'a
   | ESetItem of 'a expr * 'a expr * 'a expr * 'a
-  | EStrConcat of 'a expr * 'a expr * 'a
-  | EKeyInDict of 'a expr * 'a expr * 'a
+  | EConcat of 'a expr * 'a expr * 'a
   | ELet of 'a binding list * 'a expr * 'a
   | EPrim1 of prim1 * 'a expr * 'a
   | EPrim2 of prim2 * 'a expr * 'a expr * 'a
@@ -100,8 +99,7 @@ and 'a cexpr =
   | CTuple of 'a immexpr list * 'a
   | CString of 'a immexpr list * 'a
   | CDict of ('a immexpr * 'a immexpr) list * 'a
-  | CKeyInDict of 'a immexpr * 'a immexpr * 'a
-  | CStrConcat of 'a immexpr * 'a immexpr * 'a
+  | CConcat of 'a immexpr * 'a immexpr * 'a
   | CGetItem of 'a immexpr * 'a immexpr * 'a
   | CSetItem of 'a immexpr * 'a immexpr * 'a immexpr * 'a
   | CLambda of string list * 'a aexpr * 'a
@@ -145,8 +143,7 @@ let get_tag_E e =
   | EString (_, t) -> t
   | EChar (_, t) -> t
   | EDict (_, t) -> t
-  | EKeyInDict (_, _, t) -> t
-  | EStrConcat (_, _, t) -> t
+  | EConcat (_, _, t) -> t
 ;;
 
 let get_tag_D d =
@@ -211,8 +208,7 @@ let rec map_tag_E (f : 'a -> 'b) (e : 'a expr) =
   | EChar (char, t) -> EChar (char, f t)
   | EDict (items, t) ->
       EDict (List.map (fun (key, value) -> (map_tag_E f key, map_tag_E f value)) items, f t)
-  | EKeyInDict (dict, key, t) -> EKeyInDict (map_tag_E f dict, map_tag_E f key, f t)
-  | EStrConcat (str1, str2, t) -> EStrConcat (map_tag_E f str1, map_tag_E f str2, f t)
+  | EConcat (str1, str2, t) -> EConcat (map_tag_E f str1, map_tag_E f str2, f t)
 
 and map_tag_B (f : 'a -> 'b) b =
   match b with
@@ -294,8 +290,7 @@ and untagE e =
   | EString (chars, _) -> EString (List.map untagE chars, ())
   | EChar (char, _) -> EChar (char, ())
   | EDict (items, _) -> EDict (List.map (fun (key, value) -> (untagE key, untagE value)) items, ())
-  | EKeyInDict (dict, key, _) -> EKeyInDict (untagE dict, untagE key, ())
-  | EStrConcat (str1, str2, _) -> EStrConcat (untagE str1, untagE str2, ())
+  | EConcat (str1, str2, _) -> EConcat (untagE str1, untagE str2, ())
 
 and untagB b =
   match b with
@@ -359,12 +354,9 @@ let atag (p : 'a aprogram) : tag aprogram =
     | CDict (items, _) ->
         let dict_tag = tag () in
         CDict (List.map (fun (key, value) -> (helpI key, helpI value)) items, dict_tag)
-    | CKeyInDict (dict, key, _) ->
-        let dict_tag = tag () in
-        CKeyInDict (helpI dict, helpI key, dict_tag)
-    | CStrConcat (str1, str2, _) ->
+    | CConcat (str1, str2, _) ->
         let concat_tag = tag () in
-        CStrConcat (helpI str1, helpI str2, concat_tag)
+        CConcat (helpI str1, helpI str2, concat_tag)
   and helpI (i : 'a immexpr) : tag immexpr =
     match i with
     | ImmNil _ -> ImmNil (tag ())

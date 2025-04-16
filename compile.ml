@@ -329,8 +329,7 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
     | EString (chars, _) -> List.concat (List.map (fun ch -> wf_E ch env) chars)
     | EDict (items, _) ->
         List.concat (List.map (fun (key, value) -> wf_E key env @ wf_E value env) items)
-    | EKeyInDict (dict, value, _) -> wf_E dict env @ wf_E value env
-    | EStrConcat (str1, str2, _) -> wf_E str1 env @ wf_E str2 env
+    | EConcat (heap1, heap2, _) -> wf_E heap1 env @ wf_E heap2 env
     | EChar _ -> []
     | EGetItem (e, idx, _) -> wf_E e env @ wf_E idx env
     | ESetItem (e, idx, newval, _) -> wf_E e env @ wf_E idx env @ wf_E newval env
@@ -676,8 +675,7 @@ let desugar (p : sourcespan program) : sourcespan program =
     | EString (chars, tag) -> EString (List.map helpE chars, tag)
     | EDict (items, tag) ->
         EDict (List.map (fun (key, value) -> (helpE key, helpE value)) items, tag)
-    | EKeyInDict (dict, value, tag) -> EKeyInDict (helpE dict, helpE value, tag)
-    | EStrConcat (str1, str2, tag) -> EStrConcat (helpE str1, helpE str2, tag)
+    | EConcat (heap1, heap2, tag) -> EConcat (helpE heap1, helpE heap2, tag)
     | EGetItem (e, idx, tag) -> EGetItem (helpE e, helpE idx, tag)
     | ESetItem (e, idx, newval, tag) -> ESetItem (helpE e, helpE idx, helpE newval, tag)
     | EId (x, tag) -> EId (x, tag)
@@ -776,8 +774,7 @@ let rename_and_tag (p : tag program) : tag program =
     | EString (chars, tag) -> EString (List.map (helpE env) chars, tag)
     | EDict (items, tag) ->
         EDict (List.map (fun (key, value) -> (helpE env key, helpE env value)) items, tag)
-    | EKeyInDict (dict, value, tag) -> EKeyInDict (helpE env dict, helpE env value, tag)
-    | EStrConcat (str1, str2, tag) -> EStrConcat (helpE env str1, helpE env str2, tag)
+    | EConcat (heap1, heap2, tag) -> EConcat (helpE env heap1, helpE env heap2, tag)
     | EPrim1 (op, arg, tag) -> EPrim1 (op, helpE env arg, tag)
     | EPrim2 (op, left, right, tag) -> EPrim2 (op, helpE env left, helpE env right, tag)
     | EIf (c, t, f, tag) -> EIf (helpE env c, helpE env t, helpE env f, tag)
@@ -919,14 +916,10 @@ let anf (p : tag program) : unit aprogram =
             items ([], [])
         in
         (CDict (new_items, ()), items_setup)
-    | EKeyInDict (dict, value, _) ->
-        let new_dict, dict_setup = helpI dict in
-        let new_value, value_setup = helpI value in
-        (CKeyInDict (new_dict, new_value, ()), dict_setup @ value_setup)
-    | EStrConcat (str1, str2, _) ->
-        let new_str1, str1_setup = helpI str1 in
-        let new_str2, str2_setup = helpI str2 in
-        (CStrConcat (new_str1, new_str2, ()), str1_setup @ str2_setup)
+    | EConcat (heap1, heap2, _) ->
+        let new_heap1, heap1_setup = helpI heap1 in
+        let new_heap2, heap2_setup = helpI heap2 in
+        (CConcat (new_heap1, new_heap2, ()), heap1_setup @ heap2_setup)
     | _ ->
         let imm, setup = helpI e in
         (CImmExpr imm, setup)
@@ -949,17 +942,12 @@ let anf (p : tag program) : unit aprogram =
         let tmp = sprintf "str_%d" tag in
         let new_chars, char_setup = List.split (List.map helpI chars) in
         (ImmId (tmp, ()), List.concat char_setup @ [BLet (tmp, CString (new_chars, ()))])
-    | EKeyInDict (dict, key, tag) ->
-        let tmp = sprintf "key_get_%d" tag in
-        let dict_imm, dict_setup = helpI dict in
-        let key_imm, key_setup = helpI key in
-        (ImmId (tmp, ()), dict_setup @ key_setup @ [BLet (tmp, CKeyInDict (dict_imm, key_imm, ()))])
-    | EStrConcat (str1, str2, tag) ->
+    | EConcat (heap1, heap2, tag) ->
         let tmp = sprintf "concat_%d" tag in
-        let str1_imm, str1_setup = helpI str1 in
-        let str2_imm, str2_setup = helpI str2 in
+        let heap1_imm, heap1_setup = helpI heap1 in
+        let heap2_imm, heap2_setup = helpI heap2 in
         ( ImmId (tmp, ()),
-          str1_setup @ str2_setup @ [BLet (tmp, CStrConcat (str1_imm, str2_imm, ()))] )
+        heap1_setup @ heap2_setup @ [BLet (tmp, CConcat (heap1_imm, heap2_imm, ()))] )
     | EDict (items, tag) ->
         let tmp = sprintf "dict_%d" tag in
         let new_items, items_setup =
@@ -1198,14 +1186,10 @@ let free_vars (e : 'a aexpr) : StringSet.t =
         List.fold_right
           (fun arg old_set -> StringSet.union (immexpr_free_vars arg bound_vars) old_set)
           chars StringSet.empty
-    | CKeyInDict (dict, key, _) ->
-        let dict_set = immexpr_free_vars dict bound_vars in
-        let key_set = immexpr_free_vars key bound_vars in
-        StringSet.union dict_set key_set
-    | CStrConcat (str1, str2, _) ->
-        let str1_set = immexpr_free_vars str1 bound_vars in
-        let str2_set = immexpr_free_vars str2 bound_vars in
-        StringSet.union str1_set str2_set
+    | CConcat (heap1, heap2, _) ->
+        let heap1_set = immexpr_free_vars heap1 bound_vars in
+        let heap2_set = immexpr_free_vars heap2 bound_vars in
+        StringSet.union heap1_set heap2_set
     | CDict (items, _) ->
         List.fold_right
           (fun (key, value) old_set ->
@@ -1303,16 +1287,11 @@ let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
         in
         let free_set = free_vars (ACExpr e) in
         CString (new_items, (free_set, tag))
-    | CKeyInDict (dict, key, tag) ->
-        let new_dict = immexpr_free_vars_cache dict in
-        let new_key = immexpr_free_vars_cache key in
+    | CConcat (heap1, heap2, tag) ->
+        let new_heap1 = immexpr_free_vars_cache heap1 in
+        let new_heap2 = immexpr_free_vars_cache heap2 in
         let free_set = free_vars (ACExpr e) in
-        CKeyInDict (new_dict, new_key, (free_set, tag))
-    | CStrConcat (str1, str2, tag) ->
-        let new_str1 = immexpr_free_vars_cache str1 in
-        let new_str2 = immexpr_free_vars_cache str2 in
-        let free_set = free_vars (ACExpr e) in
-        CStrConcat (new_str1, new_str2, (free_set, tag))
+        CConcat (new_heap1, new_heap2, (free_set, tag))
     | CDict (items, tag) ->
         let new_items =
           List.fold_right
@@ -1411,8 +1390,7 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
      |CPrim2 (_, _, _, (fv, _))
      |CTuple (_, (fv, _))
      |CString (_, (fv, _))
-     |CKeyInDict (_, _, (fv, _))
-     |CStrConcat (_, _, (fv, _))
+     |CConcat (_, _, (fv, _))
      |CDict (_, (fv, _))
      |CGetItem (_, _, (fv, _))
      |CSetItem (_, _, _, (fv, _)) ->
@@ -1621,8 +1599,7 @@ let rec deepest_stack e env =
     | CApp (func, args, _, _) -> max (helpI func) (List.fold_left max 0 (List.map helpI args))
     | CTuple (vals, _) -> List.fold_left max 0 (List.map helpI vals)
     | CString (vals, _) -> List.fold_left max 0 (List.map helpI vals)
-    | CKeyInDict (dict, key, _) -> max (helpI dict) (helpI key)
-    | CStrConcat (str1, str2, _) -> max (helpI str1) (helpI str2)
+    | CConcat (heap1, heap2, _) -> max (helpI heap1) (helpI heap2)
     | CDict (items, _) ->
         List.fold_left (fun acc (key, value) -> max acc (max (helpI key) (helpI value))) 0 items
     | CGetItem (t, _, _) -> helpI t
@@ -2351,62 +2328,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_list_instr
       @ postlude
-  | CKeyInDict (dict, key, tag) ->
-      let compiled_dict = compile_imm dict current_env in
-      let compiled_key = compile_imm key current_env in
-      let is_dict =
-        compile_cexpr (CPrim1 (IsDict, dict, tag)) overall_env current_env num_args is_tail
-        @ [ IMov (Reg scratch_reg, const_false);
-            IMov (Reg RDI, compiled_dict);
-            ICmp (Reg scratch_reg, Reg RAX);
-            IJe (Label err_find_not_dict) ]
-      in
-      let is_string =
-        compile_cexpr (CPrim1 (IsString, key, tag)) overall_env current_env num_args is_tail
-        @ [ IMov (Reg scratch_reg, const_false);
-            IMov (Reg RDI, compiled_key);
-            ICmp (Reg scratch_reg, Reg RAX);
-            IJe (Label err_key_not_str) ]
-      in
-      let begin_label = sprintf "key_finding_loop_%d" tag in
-      let end_label = sprintf "end_key_in_dict_%d" tag in
-      let loop_instr =
-        (* we're starting off at index 2*)
-        [ IMov (Reg RDX, Const 4L);
-          ILabel begin_label;
-          ILineComment "Checking that index isn't too big";
-          (* getting the dict size*)
-          IMov (Reg scratch_reg, compiled_dict);
-          IMov (Reg scratch_reg, RegOffset (size_index, scratch_reg));
-          IMov (Reg RAX, const_false);
-          (* comparing it to the index *)
-          ICmp (Reg RDX, Reg scratch_reg);
-          IJge (Label end_label);
-          ILineComment "Checking if key at index equals given key";
-          IMov (Reg scratch_reg, compiled_dict);
-          (* index is in RDX as a SNAKEVAL, so we need to get its actual value*)
-          IMov (Reg R10, Reg RDX);
-          IShr (Reg R10, Const 1L);
-          (* get the value in the dict (scratch_reg) at the index in R10 *)
-          IMov (Reg scratch_reg, RegOffsetReg (scratch_reg, R10, word_size, word_size));
-          ILineComment "Call equal";
-          IMov (Reg RDI, compiled_key);
-          IMov (Reg RSI, Reg scratch_reg);
-          (* saving the value of the index on the stack *)
-          IPush (Reg RDX);
-          IPush (Const 0L);
-          ICall (Label "?equal");
-          (* getting the value of the index back *)
-          IPop (Reg RDX);
-          IPop (Reg RDX);
-          IMov (Reg scratch_reg, const_true);
-          ICmp (Reg scratch_reg, Reg RAX);
-          IJe (Label end_label);
-          IJmp (Label begin_label);
-          ILabel end_label ]
-      in
-      is_dict @ is_string @ loop_instr
-  | CStrConcat (str1, str2, tag) -> failwith "TODO"
+  | CConcat (heap1, heap2, tag) -> failwith "TODO"
   | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
       let i_too_small_label, i_too_big_label, expected_tuple_label =
         match e with
