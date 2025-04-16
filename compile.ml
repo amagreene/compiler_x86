@@ -202,7 +202,7 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
+let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] (* TODO: ; ("tostring", (dummy_span, Some 1))*)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
 
@@ -2260,6 +2260,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | "equal" ->
             let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
             native_call (Label "?equal") compiled_args
+        | "tostring" -> failwith("TODO")
         | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
         )
     | _ -> raise (InternalCompilerError "Native function name must be an ImmId") )
@@ -2490,7 +2491,7 @@ and compile_imm e env =
   | ImmBool (true, _) -> const_true
   | ImmBool (false, _) -> const_false
   | ImmId (x, _) -> find env x
-  | ImmNil _ -> HexConst (Int64.add nil_address tuple_md)
+  | ImmNil _ -> HexConst (Int64.add nil_address nil_tag)
   | ImmChar (c, _) ->
       let char_code = Int64.of_int (Char.code c) in
       Const (Int64.add (Int64.shift_left char_code 3) tuple_md)

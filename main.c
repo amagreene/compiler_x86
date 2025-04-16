@@ -28,22 +28,23 @@ const uint64_t FWD_PTR_TAG      = 0x0000000000000003;
 // CONSTANTS
 const uint64_t BOOL_TRUE        = 0xFFFFFFFFFFFFFFFF;
 const uint64_t BOOL_FALSE       = 0x7FFFFFFFFFFFFFFF;
-const uint64_t NIL              = ((uint64_t)NULL | HEAP_TAG); // TODO: FIXME
+const uint64_t NIL              = ((uint64_t)NULL | 0x1);
 
 // HEAP METADATA
 const uint64_t TUPLE_MD         = 0x0000000000000002;
 const uint64_t STRING_MD        = 0x0000000000000004;
 const uint64_t DICT_MD          = 0x0000000000000006;
-const uint64_t CLOSURE_MD       = 0x0000000000000008;
+const uint64_t CLOSURE_MD       = 0x000000000000000C;
 
 
 // MASKS
 const uint64_t NUM_TAG_MASK     = 0x0000000000000001;
 const uint64_t BOOL_TAG_MASK    = 0x000000000000000F;
 const uint64_t FWD_PTR_TAG_MASK = 0x0000000000000007;
-const uint64_t TUPLE_MD_MASK    = 0x0000000000000002;
-const uint64_t STRING_MD_MASK   = 0x0000000000000004;
-const uint64_t DICT_MD_MASK     = 0x0000000000000006;
+const uint64_t HEAP_TAG_MASK    = 0x0000000000000007;
+const uint64_t TUPLE_MD_MASK    = 0x0000000000000007;
+const uint64_t STRING_MD_MASK   = 0x000000000000000F;
+const uint64_t DICT_MD_MASK     = 0x0000000000000007;
 const uint64_t CLOSURE_MD_MASK  = 0x000000000000000F;
 
 
@@ -75,6 +76,8 @@ SNAKEVAL set_stack_bottom(uint64_t* stack_bottom) {
   // printf("\nStack Bottom: %#018llx\t==>  ", (uint64_t)STACK_BOTTOM); fflush(stdout); 
   return 0;
 }
+
+char *tostring(SNAKEVAL val);
 
 uint64_t* FROM_S;
 uint64_t* FROM_E;
@@ -152,81 +155,97 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
 }
 
 uint64_t tupleCounter = 0;
-void printHelp(FILE *out, SNAKEVAL val) {
-  if (val == NIL) {
-    fprintf(out, "nil");
-  }
-  else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    fprintf(out, "%lld", ((int64_t)val) >> 1);
-  }
-  else if(val == BOOL_TRUE) {
-    fprintf(out, "true");
-  }
-  else if(val == BOOL_FALSE) {
-    fprintf(out, "false");
-  }
-  else if ((val & CLOSURE_MD_MASK) == CLOSURE_MD) {
-    uint64_t* addr = (uint64_t*)(val - CLOSURE_MD);
-    fprintf(out, "<function: arity %llu, free vars %llu>", addr[0] / 2, addr[2] / 2);
-    // some of this commented-out code may be useful for debugging purposes
 
-    /* fprintf(out, "\nClosed-over values:\n"); */
-    /* for (uint64_t i = 0; i < addr[1] / 2; i++) { */
-    /*   if (i > 0) { fprintf(out, "\n"); } */
-    /*   if ((addr[3 + i] & TUPLE_TAG_MASK) == 5) { */
-    /*     fprintf(out, "<closure %p>", (uint64_t*)addr[3 + i]); */
-    /*   } else { */
-    /*     printHelp(out, addr[3 + i]); */
-    /*   } */
-    /* } */
-  }
-  /* else if ((val & FWD_PTR_TAG_MASK) == FWD_PTR_TAG) { */
-  /*   fprintf(out, "forwarding to "); */
-  /*   fflush(out); */
-  /*   fprintf(out, "%p", (int*)(val - FWD_PTR_TAG)); */
-  /*   fflush(out); */
-  /*   return; */
-  /* } */
-  else if ((val & TUPLE_MD_MASK) == TUPLE_MD) {
+char *heap_item_tostring(SNAKEVAL *val) {
+  char string[1024];
+  string[0] = '\0';
+
+  if ((val[0] & TUPLE_MD_MASK) == TUPLE_MD) {
     uint64_t* addr = (uint64_t*)(val - TUPLE_MD);
     // Check whether we've visited this tuple already
     if ((*addr & 0x8000000000000000) != 0) {
-      fprintf(out, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF));
-      return;
+      sprintf(string, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF));
     }
-    /* if (!(addr >= FROM_S && addr < FROM_E) && !(addr >= TO_S && addr < TO_E)) { */
-    /*   fprintf(out, "DANGLING POINTER %p", addr); */
-    /*   return; */
-    /* } */
-    // Mark this tuple: save its length locally, then mark it
+    else {
+      /* if (!(addr >= FROM_S && addr < FROM_E) && !(addr >= TO_S && addr < TO_E)) { */
+      /*   fprintf(out, "DANGLING POINTER %p", addr); */
+      /*   return; */
+      /* } */
+      // Mark this tuple: save its length locally, then mark it
 
-    // by storing as a SNAKEVAL, we buy ourselves one bit!
-    uint64_t len = addr[0] / 2;
-    // TODO: fix the forwarding pointer thingy
-    // if (len & FWD_PTR_TAG_MASK) { // actually, it's a forwarding pointer
-    //   fprintf(out, "forwarding to %p", (uint64_t*)(len - 1));
-    //   return;
-    // } else {
-    //   len /= 2; // length is encoded as SNAKEVAL
-    // }
-    /* fprintf(out, "Heap is:\n"); */
-    /* naive_print_heap(HEAP, HEAP_END); */
-    /* fprintf(out, "%p-->(len=%d)", (int*)(val - 1), len / 2); */
-    /* fflush(out); */
-    *(addr) = 0x8000000000000000 | (++tupleCounter);
-    fprintf(out, "(");
-    for (int i = 1; i <= len; i++) {
-      if (i > 1) fprintf(out, ", ");
-      printHelp(out, addr[i]);
+      // by storing as a SNAKEVAL, we buy ourselves one bit!
+      uint64_t len = addr[1] / 2;
+
+      *(addr) = 0x8000000000000000 | (++tupleCounter);
+      strcat(string, "(");
+      for (int i = 2; i <= len; i++) {
+        if (i > 1) strcat(string, ", ");
+        strcat(string, tostring(addr[i]));
+      }
+      if (len == 1) strcat(string, ",");
+      strcat(string, ")");
+      // Unmark this tuple: restore its length
+      *(addr) = len * 2; // length is encoded
     }
-    if (len == 1) fprintf(out, ",");
-    fprintf(out, ")");
-    // Unmark this tuple: restore its length
-    *(addr) = len * 2; // length is encoded
+  }
+  else if ((val[0] & CLOSURE_MD_MASK) == CLOSURE_MD) {
+    uint64_t* addr = (uint64_t*)(val - CLOSURE_MD);
+    sprintf(string, "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
+  }
+  else if ((val[0] & DICT_MD_MASK) == DICT_MD) {
+    // TODO
+  }
+  else if ((val[0] & STRING_MD_MASK) == STRING_MD) {
+    // TODO
   }
   else {
-    fprintf(out, "Unknown value: %#018llx", val);
+    sprintf(string, "Unknown heap value: %#018llx", *val);
   }
+  char *buffer = malloc(strlen(string) + 1);
+  if (buffer != NULL) {
+    strcpy(buffer, string);
+  }
+  return buffer;
+}
+
+
+char* tostring(SNAKEVAL val) {
+  char string[1024];
+  string[0] = '\0';   // initialize as empty string
+  if (val == NIL) {
+    sprintf(string, "%s", "nil");
+  }
+  else if((val & NUM_TAG_MASK) == NUM_TAG) {
+    fprintf(stdout, "%x\n", val);
+    return strdup("MEOW");
+
+    sprintf(string, "%lld", ((int64_t)val) >> 1);
+  }
+  else if(val == BOOL_TRUE) {
+    sprintf(string, "%s", "true");
+  }
+  else if(val == BOOL_FALSE) {
+    sprintf(string, "%s", "false");
+  }
+  else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
+    uint64_t* addr = (uint64_t*)(val - HEAP_TAG);
+    return heap_item_tostring(addr);
+  }
+  else {
+    sprintf(string, "Unknown value: %#018llx", val);
+  }
+  char *buffer = malloc(strlen(string) + 1);
+  if (buffer != NULL) {
+    strcpy(buffer, string);
+  }
+  return buffer;
+}
+
+
+void printHelp(FILE *out, SNAKEVAL val) {
+  char *string = tostring(val);
+  fprintf(out, "%s", string);
+  free(string);
 }
 
 
