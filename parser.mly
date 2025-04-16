@@ -12,7 +12,7 @@ let tok_span(start, endtok) = (Parsing.rhs_start_pos start, Parsing.rhs_end_pos 
 %token DEF ANDDEF ADD1 SUB1 LPARENSPACE LPARENNOSPACE 
        RPAREN LBRACK RBRACK LET IN EQUAL COMMA PLUS MINUS 
        TIMES IF COLON ELSECOLON EOF PRINT PRINTSTACK TRUE FALSE
-       ISBOOL ISNUM ISTUPLE ISNIL ISDICT ISSTRING TOINT TOSTRING
+       ISBOOL ISNUM ISTUPLE ISNIL ISDICT ISSTRING STRINGTOINT INTTOSTRING
        EQEQ LESSSPACE GREATER LESSEQ GREATEREQ AND OR NOT COLONEQ
        SEMI NIL LAMBDA BEGIN END SHADOW REC UNDERSCORE LBRACKET
        RBRACKET ATSIGN STRINGDELIM LBRACKETSPACE
@@ -98,6 +98,7 @@ exprs :
   | expr { [$1] }
   | expr COMMA exprs { $1::$3 }
 
+
 tuple_expr :
   | LPARENNOSPACE RPAREN { ETuple([], full_span()) }
   | LPARENSPACE RPAREN { ETuple([], full_span()) }
@@ -106,13 +107,15 @@ tuple_expr :
   | LPARENNOSPACE expr COMMA exprs RPAREN { ETuple($2::$4, full_span()) }
   | LPARENSPACE expr COMMA exprs RPAREN { ETuple($2::$4, full_span()) }
 
+dict_entries: 
+  | expr COLON expr  { [($1, $3)] }
+  | expr COLON expr COMMA dict_entries { ($1, $3) :: $5 }
+
 dict_expr : 
   | LBRACKET RBRACKET { EDict([], full_span()) }
   | LBRACKETSPACE RBRACKET { EDict([], full_span()) }
-  | LBRACKET expr COLON expr RPAREN { EDict([($2, $4)], full_span()) }
-  | LBRACKETSPACE expr COLON expr RPAREN { EDict([($2, $4)], full_span()) }
-  | LBRACKET expr COLON expr COMMA exprs RPAREN { EDict([($2, $4)::$6], full_span()) }
-  | LBRACKETSPACE expr COLON expr COMMA exprs RPAREN { EDict([($2, $4)::$6], full_span()) }
+  | LBRACKET dict_entries RBRACKET { EDict($2, full_span()) }
+  | LBRACKETSPACE dict_entries RBRACKET  { EDict($2, full_span()) }
 
 id :
   | ID %prec COLON { EId($1, full_span()) }
@@ -147,7 +150,7 @@ binop_operand :
   | dict_expr { $1 }
   | binop_operand LBRACK expr RBRACK { EGetItem($1, $3, full_span()) }
   // QUESTION: Should the atsign be defined in binop_expr? Or only contain binop_operand? 
-  | expr ATSIGN expr { EStrConcat ($1, $3, full_span()) }
+  | expr ATSIGN expr { EConcat ($1, $3, full_span()) }
   // Function calls
   | binop_operand LPARENNOSPACE exprs RPAREN %prec LPARENNOSPACE {
       let kind = match $1 with

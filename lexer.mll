@@ -99,6 +99,6 @@ rule token = parse
 
 and string = parse 
  | '"' { STRINGDELIM; token lexbuf }
- | ([^ '"' '\\'] | '\\' .)+ as s { STRINGCONTENT s; string lexbuf }
+ | ([^ '"' '\\'] | '\\' )+ as s { STRINGCONTENT s; string lexbuf }
 
  
