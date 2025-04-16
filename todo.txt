@@ -1,12 +1,10 @@
 TODO: 
-   9.  Implement CDict in Assembly
-   10. Implement IsDict 
-   11. Implement IsString 
    12. Make CGetItem work for dictionaries and strings
    13. Implement KeyInDict
    14. Implement CSetItem for dictionary 
    15. Implement StringToInt 
-   17. Make garbage collection work with new tag values for stuff 
+   17. Implement StringConcat 
+   18. Make garbage collection work with new tag values for stuff 
 
 -----------------------------------------------------------------------------------------------------------
 In Progress: 
@@ -16,11 +14,14 @@ Amanda:
    16. Implenment IntToString   
 
 Maya: 
-   8. Implement CString in Assembly 
+   9.  Implement CDict in Assembly
 
 -----------------------------------------------------------------------------------------------------------
 Need to Test:
    7. Make parsing work for CString, CDict, etc.
+   8. Implement CString in Assembly 
+   10. Implement IsDict 
+   11. Implement IsString 
 
 -----------------------------------------------------------------------------------------------------------
 Finished: 

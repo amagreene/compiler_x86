@@ -123,6 +123,8 @@ let err_INDEX_NOT_NUM = 16L
 
 let err_UNPACK_TUPLE = 17L
 
+let err_STR_NOT_CHAR = 18L
+
 (* TODO: ADD new error values *)
 
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
@@ -172,6 +174,8 @@ let err_unpack_tuple = "?err_unpack_tuple"
 let err_get_not_tuple = "?err_get_not_tuple"
 
 let err_set_not_tuple = "?err_set_not_tuple"
+
+let err_str_not_char = "?err_str_not_char"
 
 let heap_end_label = "?HEAP_END"
 
@@ -2282,11 +2286,28 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let create_list_instr, _ =
         List.fold_left
-          (fun (current_instr, index) tuple_val ->
-            let compiled_val = compile_imm tuple_val current_env in
+          (fun (current_instr, index) list_val ->
+            let compiled_val = compile_imm list_val current_env in
+            let error_check_val =
+              match e with
+              | CString _ ->
+                  let isString =
+                    compile_cexpr
+                      (CPrim1 (IsChar, list_val, tag))
+                      overall_env current_env num_args is_tail
+                  in
+                  let check_result =
+                    [ IMov (Reg scratch_reg, const_false);
+                      ICmp (Reg RAX, Reg scratch_reg);
+                      IJe (Label err_str_not_char) ]
+                  in
+                  isString @ check_result
+              | _ -> []
+            in
             let new_mov_instr =
-              [ IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
-                IMov (Sized (QWORD_PTR, RegOffset (index, heap_reg)), Reg R11) ]
+              error_check_val
+              @ [ IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
+                  IMov (Sized (QWORD_PTR, RegOffset (index, heap_reg)), Reg R11) ]
             in
             (current_instr @ new_mov_instr, index + 1) )
           ([], 2) items
@@ -2514,6 +2535,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
        %s:%s\n\
        %s:%s\n\
        %s:%s\n\
+       %s:%s\n\
        %s:%s\n"
       err_cmp_not_num
       (to_asm (native_call (Label "?error") [Const err_COMP_NOT_NUM; Reg RSI]))
@@ -2549,6 +2571,8 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
       (to_asm (native_call (Label "?error") [Const err_INDEX_NOT_NUM; Reg RSI]))
       err_unpack_tuple
       (to_asm (native_call (Label "?error") [Const err_UNPACK_TUPLE; Reg RSI]))
+      err_str_not_char
+      (to_asm (native_call (Label "?error") [Const err_STR_NOT_CHAR; Reg RSI]))
   in
   match anfed with
   | AProgram (body, tag) ->
