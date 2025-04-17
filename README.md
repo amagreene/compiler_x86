@@ -114,14 +114,15 @@ use double quotes and single quotes interchangeably (as long as they match)
 | isnil                 | any               | prim1     |
 | isstring              | any               | prim1     |
 | ischar                | any               | prim1     |
-| get_keys              | dict              | expr      |
+| get_keys              | dict              | native    |
 | tostring              |                   | native    |
 | stringtoint           |                   | native    |
-| concat                | 2 str, 2 tup      | expr      | 
+| concat                | 2 str, 2 tup      | native    | 
 
-
-if int, need to shift 
-
+new exprs:
+dict
+string
+char
 
 # Characters
 

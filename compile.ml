@@ -87,6 +87,8 @@ let string_md = 0x0000000000000004L
 
 let dict_md = 0x0000000000000006L
 
+let dict_md_mask = 0x0000000000000007L
+
 let closure_md = 0x000000000000000CL
 
 let err_COMP_NOT_NUM = 1L
