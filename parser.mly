@@ -15,7 +15,7 @@ let tok_span(start, endtok) = (Parsing.rhs_start_pos start, Parsing.rhs_end_pos 
        ISBOOL ISNUM ISTUPLE ISNIL ISDICT ISSTRING
        EQEQ LESSSPACE GREATER LESSEQ GREATEREQ AND OR NOT COLONEQ
        SEMI NIL LAMBDA BEGIN END SHADOW REC UNDERSCORE LBRACKET
-       RBRACKET ATSIGN STRINGDELIM LBRACKETSPACE LENGTH
+       RBRACKET STRINGDELIM LBRACKETSPACE LENGTH
 
 %right SEMI
 %left COLON COLONEQ
@@ -75,6 +75,7 @@ prim1 :
   | ISSTRING { IsString }
   | ISTUPLE { IsTuple }
   | PRINTSTACK { PrintStack }
+  | LENGTH { Length }
 
 bindings :
   | bind EQUAL expr { [($1, $3, full_span())] }
@@ -147,16 +148,14 @@ binop_operand :
   | tuple_expr { $1 }
   | dict_expr { $1 }
   | binop_operand LBRACK expr RBRACK { EGetItem($1, $3, full_span()) }
-  // QUESTION: Should the atsign be defined in binop_expr? Or only contain binop_operand? 
-  | expr ATSIGN expr { EApp ("concat", expr :: expr, Native, full_span()) }
   // Function calls
   | binop_operand LPARENNOSPACE exprs RPAREN %prec LPARENNOSPACE {
       match $1 with
-        | EId("input", _) | EId("equal", _) | EId("toString", _) | EId("stringToInd", _) -> EApp($1, $3, Native, full_span())
+        | EId("input", _) | EId ("concat", _) | EId("equal", _) | EId("toString", _) | EId("stringToInd", _) -> EApp($1, $3, Native, full_span())
         | EId("length", _) -> 
           (* force exactly one argument, extract it, or error *)
           (match $3 with
-          | [e] -> EPrim1 ($1, e, full_span ())
+          | [e] -> EPrim1 (Length, e, full_span ())
           | _  -> raise (Failure "length: expected 1 argument"))
         | _ -> EApp($1, $3, Snake, full_span())
   }

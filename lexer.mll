@@ -71,7 +71,6 @@ rule token = parse
   | ")" { RPAREN }
   | "{" { LBRACKET }
   | "}" { RBRACKET }
-  | "@" { ATSIGN }
   | "[" { LBRACK }
   | "]" { RBRACK }
   | "+" { PLUS }
@@ -92,11 +91,11 @@ rule token = parse
   | "shadow" { SHADOW }
   | ident as x { if x = "_" then UNDERSCORE else ID x }
   | eof { EOF }
-  | '"' { STRINGDELIM; string lexbuf }
+  | '"' { string lexbuf }
   | _ as c { failwith (sprintf "Unrecognized character: %c" c) }
 
 and string = parse 
- | '"' { STRINGDELIM; token lexbuf }
- | ([^ '"' '\\'] | '\\' )+ as s { STRINGCONTENT s; string lexbuf }
+ | '"' { token lexbuf }
+ | ([^ '"' '\\'] | '\\' )+ as s { STRINGCONTENT s }
 
  
