@@ -542,6 +542,13 @@ let suite_check_type =
          ]
 ;;
 
+let suite_string = 
+  "suite_string"
+  >::: [
+    t "print_str" "~hello~" "" "hello"
+
+  ]
+
 let suite_prim1 =
   "suite_prim1"
   >::: [ (* add1 *)
@@ -878,7 +885,8 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [      
-      suite_print
+      suite_check_type;
+      suite_string
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
