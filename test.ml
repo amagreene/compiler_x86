@@ -554,7 +554,8 @@ let suite_check_type =
 let suite_string = 
   "suite_string"
   >::: [
-    t "print_str" "~hello~" "" "hello"
+    t "print_str" "~hello~" "" "hello";
+    t "print_var" "let x = ~hi~ in ~<x>~" "" "hi"
 
   ]
 

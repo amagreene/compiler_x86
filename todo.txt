@@ -16,19 +16,21 @@ Maya:
 
 -----------------------------------------------------------------------------------------------------------
 Need to Test:
-   7. Make parsing work for CString, CDict, etc.
-   8. Implement CString in Assembly 
-   9.  Implement CDict in Assembly
-   10. Implement IsDict 
-   11. Implement IsString 
-   13. Implement KeyInDict
+
+        1. Change CTuple to use HeapTag Value (redefined in the main.c file but not compile.c file)
+        2. Change CTuple/CLambda to have the first block be the "Type of thing it is"
+                a. probably should define those values as constant values 
+        3. Change IsTuple implementation to check if heap_thing, then check first block is correct value 
+        4. Change CGetItem / CSetItem to coorespond with new block structure for tuples 
+        5. Change CApp to correspond with new block structure
+
+        7. Make parsing work for CString, CDict, etc.
+        8. Implement CString in Assembly 
+        9.  Implement CDict in Assembly
+        11. Implement IsString 
+        13. Implement KeyInDict
 
 -----------------------------------------------------------------------------------------------------------
 Finished: 
-
-1. Change CTuple to use HeapTag Value (redefined in the main.c file but not compile.c file)
-2. Change CTuple/CLambda to have the first block be the "Type of thing it is"
-        a. probably should define those values as constant values 
-3. Change IsTuple implementation to check if heap_thing, then check first block is correct value 
-4. Change CGetItem / CSetItem to coorespond with new block structure for tuples 
-5. Change CApp to correspond with new block structure
+        1. IsTuple
+        2. IsDict 
