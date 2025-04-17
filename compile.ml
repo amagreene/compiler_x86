@@ -204,7 +204,8 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] (* TODO: ; ("tostring", (dummy_span, Some 1))*)
+let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
+(* TODO: ; ("tostring", (dummy_span, Some 1))*)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
 
@@ -331,7 +332,6 @@ let is_well_formed (p : sourcespan program) : sourcespan program fallible =
     | EString (chars, _) -> List.concat (List.map (fun ch -> wf_E ch env) chars)
     | EDict (items, _) ->
         List.concat (List.map (fun (key, value) -> wf_E key env @ wf_E value env) items)
-    | EConcat (heap1, heap2, _) -> wf_E heap1 env @ wf_E heap2 env
     | EChar _ -> []
     | EGetItem (e, idx, _) -> wf_E e env @ wf_E idx env
     | ESetItem (e, idx, newval, _) -> wf_E e env @ wf_E idx env @ wf_E newval env
@@ -677,7 +677,6 @@ let desugar (p : sourcespan program) : sourcespan program =
     | EString (chars, tag) -> EString (List.map helpE chars, tag)
     | EDict (items, tag) ->
         EDict (List.map (fun (key, value) -> (helpE key, helpE value)) items, tag)
-    | EConcat (heap1, heap2, tag) -> EConcat (helpE heap1, helpE heap2, tag)
     | EGetItem (e, idx, tag) -> EGetItem (helpE e, helpE idx, tag)
     | ESetItem (e, idx, newval, tag) -> ESetItem (helpE e, helpE idx, helpE newval, tag)
     | EId (x, tag) -> EId (x, tag)
@@ -776,7 +775,6 @@ let rename_and_tag (p : tag program) : tag program =
     | EString (chars, tag) -> EString (List.map (helpE env) chars, tag)
     | EDict (items, tag) ->
         EDict (List.map (fun (key, value) -> (helpE env key, helpE env value)) items, tag)
-    | EConcat (heap1, heap2, tag) -> EConcat (helpE env heap1, helpE env heap2, tag)
     | EPrim1 (op, arg, tag) -> EPrim1 (op, helpE env arg, tag)
     | EPrim2 (op, left, right, tag) -> EPrim2 (op, helpE env left, helpE env right, tag)
     | EIf (c, t, f, tag) -> EIf (helpE env c, helpE env t, helpE env f, tag)
@@ -918,10 +916,6 @@ let anf (p : tag program) : unit aprogram =
             items ([], [])
         in
         (CDict (new_items, ()), items_setup)
-    | EConcat (heap1, heap2, _) ->
-        let new_heap1, heap1_setup = helpI heap1 in
-        let new_heap2, heap2_setup = helpI heap2 in
-        (CConcat (new_heap1, new_heap2, ()), heap1_setup @ heap2_setup)
     | _ ->
         let imm, setup = helpI e in
         (CImmExpr imm, setup)
@@ -944,12 +938,6 @@ let anf (p : tag program) : unit aprogram =
         let tmp = sprintf "str_%d" tag in
         let new_chars, char_setup = List.split (List.map helpI chars) in
         (ImmId (tmp, ()), List.concat char_setup @ [BLet (tmp, CString (new_chars, ()))])
-    | EConcat (heap1, heap2, tag) ->
-        let tmp = sprintf "concat_%d" tag in
-        let heap1_imm, heap1_setup = helpI heap1 in
-        let heap2_imm, heap2_setup = helpI heap2 in
-        ( ImmId (tmp, ()),
-        heap1_setup @ heap2_setup @ [BLet (tmp, CConcat (heap1_imm, heap2_imm, ()))] )
     | EDict (items, tag) ->
         let tmp = sprintf "dict_%d" tag in
         let new_items, items_setup =
@@ -1188,10 +1176,6 @@ let free_vars (e : 'a aexpr) : StringSet.t =
         List.fold_right
           (fun arg old_set -> StringSet.union (immexpr_free_vars arg bound_vars) old_set)
           chars StringSet.empty
-    | CConcat (heap1, heap2, _) ->
-        let heap1_set = immexpr_free_vars heap1 bound_vars in
-        let heap2_set = immexpr_free_vars heap2 bound_vars in
-        StringSet.union heap1_set heap2_set
     | CDict (items, _) ->
         List.fold_right
           (fun (key, value) old_set ->
@@ -1289,11 +1273,6 @@ let free_vars_cache (prog : 'a aprogram) : (StringSet.t * tag) aprogram =
         in
         let free_set = free_vars (ACExpr e) in
         CString (new_items, (free_set, tag))
-    | CConcat (heap1, heap2, tag) ->
-        let new_heap1 = immexpr_free_vars_cache heap1 in
-        let new_heap2 = immexpr_free_vars_cache heap2 in
-        let free_set = free_vars (ACExpr e) in
-        CConcat (new_heap1, new_heap2, (free_set, tag))
     | CDict (items, tag) ->
         let new_items =
           List.fold_right
@@ -1392,7 +1371,6 @@ let interfere (e : (freevars * tag) aexpr) : livevars * grapht =
      |CPrim2 (_, _, _, (fv, _))
      |CTuple (_, (fv, _))
      |CString (_, (fv, _))
-     |CConcat (_, _, (fv, _))
      |CDict (_, (fv, _))
      |CGetItem (_, _, (fv, _))
      |CSetItem (_, _, _, (fv, _)) ->
@@ -1601,7 +1579,6 @@ let rec deepest_stack e env =
     | CApp (func, args, _, _) -> max (helpI func) (List.fold_left max 0 (List.map helpI args))
     | CTuple (vals, _) -> List.fold_left max 0 (List.map helpI vals)
     | CString (vals, _) -> List.fold_left max 0 (List.map helpI vals)
-    | CConcat (heap1, heap2, _) -> max (helpI heap1) (helpI heap2)
     | CDict (items, _) ->
         List.fold_left (fun acc (key, value) -> max acc (max (helpI key) (helpI value))) 0 items
     | CGetItem (t, _, _) -> helpI t
@@ -2035,8 +2012,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               ILabel end_label ]
           in
           is_heap_item @ is_string
-      | IntToString -> failwith "todo"
-      | StringToInt -> failwith "todo"
+      | Length -> failwith "Todo"
       | Print ->
           [ILineComment "prepeparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->
@@ -2239,7 +2215,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | "equal" ->
             let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
             native_call (Label "?equal") compiled_args
-        | "tostring" -> failwith("TODO")
+        | "toString" -> failwith "TODO"
+        | "stringToInt" -> failwith "TODO"
         | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
         )
     | _ -> raise (InternalCompilerError "Native function name must be an ImmId") )
@@ -2330,7 +2307,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_list_instr
       @ postlude
-  | CConcat (heap1, heap2, tag) -> failwith "TODO"
   | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
       let i_too_small_label, i_too_big_label, expected_tuple_label =
         match e with

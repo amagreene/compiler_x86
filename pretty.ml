@@ -24,8 +24,7 @@ let string_of_op1 op =
   | IsNil -> "isnil"
   | IsString -> "isstring"
   | IsChar -> "ischar"
-  | IntToString -> "inttostring"
-  | StringToInt -> "stringtoint"
+  | Length -> "length"
 ;;
 
 let name_of_op1 op =
@@ -43,8 +42,7 @@ let name_of_op1 op =
   | IsNil -> "IsNil"
   | IsString -> "IsString"
   | IsChar -> "IsChar"
-  | IntToString -> "IntToString"
-  | StringToInt -> "StringToInt"
+  | Length -> "Length"
 ;;
 
 let string_of_op2 op =
@@ -155,7 +153,6 @@ and string_of_expr_with (depth : int) (print_a : 'a -> string) (e : 'a expr) : s
         ^ ExtString.String.join ", "
             (List.map (fun (key, value) -> string_of_expr key ^ " : " ^ string_of_expr value) items)
         ^ "}"
-    | EConcat (str1, str2, a) -> string_of_expr str1 ^ " @ " ^ string_of_expr str2
 ;;
 
 let string_of_expr (e : 'a expr) : string = string_of_expr_with 1000 (fun _ -> "") e
@@ -252,8 +249,6 @@ and string_of_cexpr_with (depth : int) (print_a : 'a -> string) (c : 'a cexpr) :
                 (fun (key, value) -> string_of_immexpr key ^ " : " ^ string_of_immexpr value)
                 items ) )
           (print_a a)
-    | CConcat (heap1, heap2, a) ->
-        sprintf "(%s @ %s)%s" (string_of_immexpr heap1) (string_of_immexpr heap2) (print_a a)
 
 and string_of_immexpr_with (print_a : 'a -> string) (i : 'a immexpr) : string =
   match i with
@@ -371,12 +366,6 @@ let rec format_expr (fmt : Format.formatter) (print_a : 'a -> string) (e : 'a ex
           format_expr fmt print_a key; Format.fprintf fmt " : "; format_expr fmt print_a value )
         items print_comma_sep;
       close_brace fmt
-  | EConcat (dict, key, a) ->
-      open_label fmt "EConcat" (print_a a);
-      help dict;
-      print_comma_sep fmt;
-      help key;
-      close_paren fmt
   | EChar (c, a) ->
       open_label fmt "EChar" (print_a a);
       pp_print_string fmt (String.make 1 c);

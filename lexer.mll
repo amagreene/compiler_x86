@@ -58,8 +58,6 @@ rule token = parse
   | "isstring" { ISSTRING }
   | "add1" { ADD1 }
   | "sub1" { SUB1 }
-  | "toString" { INTTOSTRING}
-  | "toInt" { STRINGTOINT}
   | "lambda" { LAMBDA }
   | "λ" { LAMBDA }
   | "if" { IF }

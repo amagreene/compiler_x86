@@ -27,8 +27,7 @@ type prim1 =
   | IsChar
   | Not
   | PrintStack
-  | IntToString
-  | StringToInt
+  | Length 
 
 type prim2 =
   | Plus
@@ -63,7 +62,6 @@ and 'a expr =
   | EDict of ('a expr * 'a expr) list * 'a
   | EGetItem of 'a expr * 'a expr * 'a
   | ESetItem of 'a expr * 'a expr * 'a expr * 'a
-  | EConcat of 'a expr * 'a expr * 'a
   | ELet of 'a binding list * 'a expr * 'a
   | EPrim1 of prim1 * 'a expr * 'a
   | EPrim2 of prim2 * 'a expr * 'a expr * 'a
@@ -99,7 +97,6 @@ and 'a cexpr =
   | CTuple of 'a immexpr list * 'a
   | CString of 'a immexpr list * 'a
   | CDict of ('a immexpr * 'a immexpr) list * 'a
-  | CConcat of 'a immexpr * 'a immexpr * 'a
   | CGetItem of 'a immexpr * 'a immexpr * 'a
   | CSetItem of 'a immexpr * 'a immexpr * 'a immexpr * 'a
   | CLambda of string list * 'a aexpr * 'a
@@ -143,7 +140,6 @@ let get_tag_E e =
   | EString (_, t) -> t
   | EChar (_, t) -> t
   | EDict (_, t) -> t
-  | EConcat (_, _, t) -> t
 ;;
 
 let get_tag_D d =
@@ -208,7 +204,6 @@ let rec map_tag_E (f : 'a -> 'b) (e : 'a expr) =
   | EChar (char, t) -> EChar (char, f t)
   | EDict (items, t) ->
       EDict (List.map (fun (key, value) -> (map_tag_E f key, map_tag_E f value)) items, f t)
-  | EConcat (str1, str2, t) -> EConcat (map_tag_E f str1, map_tag_E f str2, f t)
 
 and map_tag_B (f : 'a -> 'b) b =
   match b with
@@ -290,7 +285,6 @@ and untagE e =
   | EString (chars, _) -> EString (List.map untagE chars, ())
   | EChar (char, _) -> EChar (char, ())
   | EDict (items, _) -> EDict (List.map (fun (key, value) -> (untagE key, untagE value)) items, ())
-  | EConcat (str1, str2, _) -> EConcat (untagE str1, untagE str2, ())
 
 and untagB b =
   match b with
@@ -354,9 +348,6 @@ let atag (p : 'a aprogram) : tag aprogram =
     | CDict (items, _) ->
         let dict_tag = tag () in
         CDict (List.map (fun (key, value) -> (helpI key, helpI value)) items, dict_tag)
-    | CConcat (str1, str2, _) ->
-        let concat_tag = tag () in
-        CConcat (helpI str1, helpI str2, concat_tag)
   and helpI (i : 'a immexpr) : tag immexpr =
     match i with
     | ImmNil _ -> ImmNil (tag ())
