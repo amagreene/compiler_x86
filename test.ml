@@ -538,6 +538,15 @@ let suite_check_type =
          (* isnil *)
          t "isnil_true" "isnil(nil)" "" "true";
          t "isnil_false" "isnil((1, 2))" "" "false";
+         (* isdict *)
+         t "isdict_num" "isdict(4)" "" "false";
+         t "isdict_true" "isdict(true)" "" "false";
+         t "isdict_false" "isdict(false)" "" "false";
+         t "isdict_lambda" "isdict((lambda(x): x))" "" "false";
+         t "isdict_sub_expr" "isdict(3 == 5)" "" "false";
+         t "isdict_list" "isdict((4, 2))" "" "false";
+         t "isdict_nil" "isdict(nil)" "" "false";
+         t "isdict_emptydict" "isdict({})" "" "true";
          
          ]
 ;;
