@@ -204,7 +204,9 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
+let native_fun_bindings = 
+  
+  [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
 (* TODO: ; ("tostring", (dummy_span, Some 1))*)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -1904,37 +1906,34 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       (* TODO: ABSTRACT IsTuple, IsDict, and IsString bc all very similar*)
       | IsTuple ->
           let end_label = sprintf "is_tuple_check_%d" tag in
+          let check_tuple = sprintf "tuple_check_%d" tag in
           let is_heap_item =
             compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
           in
           let not_heap_item_juump =
-            [ ILineComment "if heap_item, confirm the first block equals 2";
+            [ ILineComment "if heap_item, jump to check_tuple";
               IMov (Reg scratch_reg, const_true);
               ICmp (Reg RAX, Reg scratch_reg);
-              IJne (Label end_label) ]
+              IJe (Label check_tuple) ]
           in
           let is_nil =
-            compile_cexpr (CPrim1 (IsNil, expr, tag)) overall_env current_env num_args is_tail
+            compile_cexpr (CPrim1 (IsNil, expr, tag)) overall_env current_env num_args is_tail @ [IJmp (Label end_label)]
           in
           let is_tuple =
-            [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
-              IMov (Reg scratch_reg, const_false);
-              ICmp (Reg RAX, Reg scratch_reg);
-              IJne (Label end_label);
+            [ ILabel check_tuple;
               (* untag address and get the first block *)
               IMov (Reg scratch_reg, e_reg);
-              ISub (Reg scratch_reg, Const heap_tag_mask);
+              ISub (Reg scratch_reg, HexConst heap_tag_mask);
               IMov (Reg scratch_reg, RegOffset (meta_data_index, scratch_reg));
               (* return true if equals the tuple_md, false otherwise *)
-              IMov (Reg R10, const_true);
-              IMov (Reg RAX, Reg R10);
+              IMov (Reg RAX, const_true);
               ICmp (Reg scratch_reg, Const tuple_md);
               IJe (Label end_label);
-              IMov (Reg R10, const_false);
-              IMov (Reg RAX, Reg R10);
-              ILabel end_label ]
+              IMov (Reg RAX, const_false) 
+              
+              ]
           in
-          is_heap_item @ not_heap_item_juump @ is_nil @ is_tuple
+          is_heap_item @ not_heap_item_juump @ is_nil @ is_tuple @ [ILabel end_label]
       | IsDict ->
           let end_label = sprintf "is_dict_check%d" tag in
           let is_heap_item =
@@ -2121,7 +2120,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       | CheckSize ->
           [ ILineComment "checking that tuple (arg1) matches expected size (arg2)";
             IMov (Reg RAX, e_reg_1);
-            ISub (Reg RAX, Const tuple_md);
+            ISub (Reg RAX, HexConst tuple_md);
             IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
             (* getting size *)
             IMov (Reg R11, e_reg_2);
@@ -2295,7 +2294,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let postlude =
         [ IMov (Reg RAX, Reg heap_reg);
-          IAdd (Reg RAX, Const tuple_md);
+          IAdd (Reg RAX, HexConst heap_tag);
           IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
       in
       garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_list_instr
@@ -2317,7 +2316,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IJe (Label expected_tuple_label);
             ILineComment "checking if tuple is nil";
             IMov (Reg RAX, compile_tuple);
-            ISub (Reg RAX, Const tuple_md);
+            ISub (Reg RAX, HexConst tuple_md);
             IMov (Reg R11, HexConst nil_address);
             ICmp (Reg RAX, Reg R11);
             IJe (Label err_nil_deref);
@@ -2353,7 +2352,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | CGetItem _ ->
             [ ILineComment "accessing tuple at index";
               IMov (Reg RAX, compile_tuple);
-              ISub (Reg RAX, Const tuple_md);
+              ISub (Reg RAX, HexConst tuple_md);
               IMov (Reg R11, compile_index);
               IShr (Reg R11, Const 1L);
               (* add one because of the meta data block *)
@@ -2364,13 +2363,13 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             [ ILineComment "mutating tuple at index";
               IMov (Reg RAX, compile_tuple);
               IMov (Reg RDX, compile_new_val);
-              ISub (Reg RAX, Const tuple_md);
+              ISub (Reg RAX, HexConst tuple_md);
               IMov (Reg R11, compile_index);
               IShr (Reg R11, Const 1L);
               (* add one because of the meta data block *)
               IAdd (Reg R11, Const 1L);
               IMov (RegOffsetReg (RAX, R11, word_size, word_size), Reg RDX);
-              IAdd (Reg RAX, Const tuple_md);
+              IAdd (Reg RAX, HexConst tuple_md);
               IMov (Reg RAX, Reg RDX) ]
         | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
       in

@@ -51,6 +51,7 @@ rule token = parse
   | "true" { TRUE }
   | "false" { FALSE }
   | "istuple" { ISTUPLE }
+  | "isnil" { ISNIL }
   | "isbool" { ISBOOL }
   | "isnum" { ISNUM }
   | "isnil" { ISNIL }

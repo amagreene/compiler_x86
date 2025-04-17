@@ -524,7 +524,22 @@ let suite_check_type =
          t "isbool_big_expr_true" "isbool(if true: true else: false)" "" "true";
          t "isbool_big_expr_false" "isbool(if true: 3 else: 4)" "" "false";
          t "isbool_nil" "isbool(nil)" "" "false";
-         t "isbool_lambda" "isbool((lambda (x): x))" "" "false" ]
+         t "isbool_lambda" "isbool((lambda (x): x))" "" "false";
+         (* istuple *)
+         t "istuple_number" "istuple(4)" "" "false";
+         t "istuple_true" "istuple(true)" "" "false";
+         t "istuple_false" "istuple(false)" "" "false";
+         t "istuple_lambda" "istuple((lambda(x): x))" "" "false";
+         t "istuple_sub_expr" "istuple(3 == 5)" "" "false";
+         t "istuple_basic_list" "istuple((4, 2))" "" "true";
+         t "istuple_empty_list" "istuple(())" "" "true";
+         t "istuple_nil_case" "istuple(nil)" "" "true";
+         t "istuple_list_with_sub_lists" "istuple((true, nil, (4, 2, 1)))" "" "true";
+         (* isnil *)
+         t "isnil_true" "isnil(nil)" "" "true";
+         t "isnil_false" "isnil((1, 2))" "" "false";
+         
+         ]
 ;;
 
 let suite_prim1 =

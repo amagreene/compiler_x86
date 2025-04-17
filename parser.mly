@@ -73,7 +73,6 @@ prim1 :
   | ISDICT { IsDict }
   | ISNIL { IsNil }
   | ISSTRING { IsString }
-  | ISTUPLE { IsTuple }
   | PRINTSTACK { PrintStack }
   | LENGTH { Length }
 
