@@ -51,6 +51,7 @@ String interpolation
 let x = 4, y = true, z = "meow" in
     "hello <x> in <y> seconds <z>"
 ;; --> "hello 4 in true seconds meow"
+```
 
 Use backslash to escape <id>
 ```
@@ -103,6 +104,23 @@ tostring(bool)
 use double quotes and single quotes interchangeably (as long as they match)
 
 
+# Implementation
+
+| operation             | operands          | type      |
+| --------------------- | ----------------- | --------- |
+| length                | dict/string/tuple | prim1     |
+| isheapitem (INTERNAL) | any               | prim1     |
+| isdict                | any               | prim1     |
+| isnil                 | any               | prim1     |
+| isstring              | any               | prim1     |
+| ischar                | any               | prim1     |
+| get_keys              | dict              | expr      |
+| tostring              |                   | native    |
+| stringtoint           |                   | native    |
+| concat                | 2 str, 2 tup      | expr      | 
+
+
+if int, need to shift 
 
 
 # Characters
