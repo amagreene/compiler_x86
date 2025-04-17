@@ -1497,7 +1497,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         ns_aexpr els current_closure thn_env
     | CLambda (args, body, (_, lambda_tag)) ->
         (* IDEA -- Should arguments have the same access control?  *)
-        let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
+        let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 4, RBP))) args in
         let lambda_env = [(lambda_tag, arg_env)] in
         let new_env = overall_env @ lambda_env in
         ns_aexpr body lambda_tag new_env
@@ -1727,7 +1727,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let temp_name_start = sprintf "temp_%d" lambda_tag in
       let temp_name_end = sprintf "temp_%d_end" lambda_tag in
       let var_count = deepest_stack body lambda_env in
-      let args_length = List.length args in
       let free_variables_set = free_vars (ACExpr e) in
       let free_variables = StringSet.elements free_variables_set in
       let num_free_vars = List.length free_variables in
@@ -1748,7 +1747,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                | Reg R15 ->
                    [ ILineComment (sprintf "moving in closure as var: %s" arg);
                      IMov (Reg RAX, Reg R15);
-                     IAdd (Reg RAX, Const 5L);
+                     IAdd (Reg RAX, Const heap_tag);
                      IMov (Sized (QWORD_PTR, RegOffset (reg15_offset, heap_reg)), Reg RAX) ]
                | _ ->
                    [ ILineComment (sprintf "moving: %s into closure" arg);
@@ -1789,9 +1788,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         IPush (Reg RBP);
         IMov (Reg RBP, Reg RSP);
         ILineComment "Unpacking closure setup";
-        ISub (Reg RSP, Const (Int64.of_int ((num_free_vars + padding) * word_size))) ]
+        ISub (Reg RSP, Const (Int64.of_int total_heap_alignment)) ]
       @ clean_stack_func num_free_vars
-      @ [IMov (Reg scratch_reg, RegOffset (2, RBP)); ISub (Reg scratch_reg, Const 5L)]
+      @ [IMov (Reg scratch_reg, RegOffset (2, RBP)); ISub (Reg scratch_reg, Const heap_tag)]
       @ get_closure_args
       @ [ISub (Reg RSP, Const stack_size); ILineComment "Cleaning stack"]
       @ clean_stack_func stack_size_in_words
@@ -1815,7 +1814,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                not as its actual value. This avoids these values being confused as pointers 
                during garbage collection. *)
           IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const closure_md);
-          IMov (Sized (QWORD_PTR, RegOffset (1, heap_reg)), Const (Int64.of_int (args_length * 2)));
+          IMov (Sized (QWORD_PTR, RegOffset (1, heap_reg)), Const (Int64.of_int (List.length args * 2)));
           ILea (Reg scratch_reg, RelLabel temp_name_start);
           IMov (Sized (QWORD_PTR, RegOffset (2, heap_reg)), Reg scratch_reg);
           IMov (Sized (QWORD_PTR, RegOffset (3, heap_reg)), Const (Int64.of_int (num_free_vars * 2)))
@@ -2226,20 +2225,14 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
            (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
   | CString (_, tag) | CTuple (_, tag) | CDict (_, tag) ->
-      let items =
+      let items, meta_data =
         match e with
-        | CString (items, _) | CTuple (items, _) -> items
+        | CString (items, _) -> items, string_md
+        | CTuple (items, _) -> items, tuple_md
         | CDict (key_values, _) ->
-            List.fold_left
+            (List.fold_left
               (fun flattened_list (key, value) -> key :: value :: flattened_list)
-              [] key_values
-        | _ -> raise (InternalCompilerError "impossible")
-      in
-      let meta_data =
-        match e with
-        | CString _ -> string_md
-        | CTuple _ -> tuple_md
-        | CDict _ -> dict_md
+              [] key_values), dict_md
         | _ -> raise (InternalCompilerError "impossible")
       in
       let og_heap_thing_size = List.length items in

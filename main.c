@@ -216,10 +216,7 @@ char* tostring(SNAKEVAL val) {
     sprintf(string, "%s", "nil");
   }
   else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    fprintf(stdout, "%x\n", val);
-    return strdup("MEOW");
-
-    sprintf(string, "%lld", ((int64_t)val) >> 1);
+    sprintf(string, "%lld", ((int64_t)val / 2));
   }
   else if(val == BOOL_TRUE) {
     sprintf(string, "%s", "true");

@@ -136,6 +136,22 @@ to get the actual character given SNAKEVAL character:
 - shr by 4
 - use ascii mappings to get character from number
 
+# Memory layout
+
+closures
+[heap metadata, arity, code pointer, # free vars, var 1, var 2, padding?]
+
+
+
+concat(concat(a, b), c)
+concat(a, b, c, d)
+a @ b @ c @ d  
+
+
+
+
+
+
 
 
 OLD TAGS
