@@ -138,6 +138,9 @@ to get the actual character given SNAKEVAL character:
 
 # Memory layout
 
+tuples
+metadata, size, .....
+
 closures
 [heap metadata, arity, code pointer, # free vars, var 1, var 2, padding?]
 

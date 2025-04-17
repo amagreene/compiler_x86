@@ -156,12 +156,11 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
 
 uint64_t tupleCounter = 0;
 
-char *heap_item_tostring(SNAKEVAL *val) {
+char *heap_item_tostring(SNAKEVAL *addr) {
   char string[1024];
   string[0] = '\0';
 
-  if ((val[0] & TUPLE_MD_MASK) == TUPLE_MD) {
-    uint64_t* addr = (uint64_t*)(val - TUPLE_MD);
+  if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
     // Check whether we've visited this tuple already
     if ((*addr & 0x8000000000000000) != 0) {
       sprintf(string, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF));
@@ -174,32 +173,29 @@ char *heap_item_tostring(SNAKEVAL *val) {
       // Mark this tuple: save its length locally, then mark it
 
       // by storing as a SNAKEVAL, we buy ourselves one bit!
-      uint64_t len = addr[1] / 2;
 
-      *(addr) = 0x8000000000000000 | (++tupleCounter);
-      strcat(string, "(");
-      for (int i = 2; i <= len; i++) {
-        if (i > 1) strcat(string, ", ");
+      int len = (int)addr[1]/2;
+      sprintf(string, "(");
+      for (int i = 2; i <= len + 1; i++) {
+        if (i > 2) strcat(string, ", ");
         strcat(string, tostring(addr[i]));
       }
       if (len == 1) strcat(string, ",");
       strcat(string, ")");
-      // Unmark this tuple: restore its length
-      *(addr) = len * 2; // length is encoded
     }
   }
-  else if ((val[0] & CLOSURE_MD_MASK) == CLOSURE_MD) {
-    uint64_t* addr = (uint64_t*)(val - CLOSURE_MD);
+  else if ((addr[0] & CLOSURE_MD_MASK) == CLOSURE_MD) {
+    uint64_t* addr = (uint64_t*)(addr - CLOSURE_MD);
     sprintf(string, "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
   }
-  else if ((val[0] & DICT_MD_MASK) == DICT_MD) {
+  else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
     // TODO
   }
-  else if ((val[0] & STRING_MD_MASK) == STRING_MD) {
+  else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
     // TODO
   }
   else {
-    sprintf(string, "Unknown heap value: %#018llx", *val);
+    sprintf(string, "Unknown heap value: %#018llx", *addr);
   }
   char *buffer = malloc(strlen(string) + 1);
   if (buffer != NULL) {
