@@ -38,28 +38,15 @@ const :
     let span = full_span () in
     let str = $1 in
     let rec parse_chars i acc =
-      if i >= String.length str then List.rev acc else
+      if i >= (String.length str - 1) then List.rev acc else
       match str.[i] with
-      | '\\' when i + 1 < String.length str && str.[i + 1] = '<' ->
-          let j = try String.index_from str (i + 2) '>' with Not_found -> raise Parsing.Parse_error in
-          let escaped = String.sub str (i + 1) (j - i) in
-          let chars =
-            let len = String.length escaped in
-            let rec loop k acc =
-              if k >= len then List.rev acc
-              else loop (k + 1) (EChar(escaped.[k], span) :: acc)
-            in
-            loop 0 []
-          in
-          parse_chars (j + 1) (List.rev_append chars acc)
       | '<' ->
           let j = try String.index_from str (i + 1) '>' with Not_found -> raise Parsing.Parse_error in
           let name = String.sub str (i + 1) (j - i - 1) in
           parse_chars (j + 1) (EId(name, span) :: acc)
-      | ch ->
-          parse_chars (i + 1) (EChar(ch, span) :: acc)
+      | ch -> parse_chars (i + 1) (EChar(ch, full_span()) :: acc)
     in
-    EString(parse_chars 0 [], span)
+    EString(parse_chars 1 [], span)
   }
 
 prim1 :
@@ -117,7 +104,6 @@ dict_expr :
 
 id :
   | ID %prec COLON { EId($1, full_span()) }
-
 
 prim2 :
   | PLUS { Plus }

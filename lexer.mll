@@ -20,6 +20,8 @@ let signed_int = dec_digit+ | ('-' dec_digit+)
 
 let ident = ['a'-'z' 'A'-'Z' '_']['a'-'z' 'A'-'Z' '0'-'9' '_']*
 
+let string_content = '~' ['a'-'z' 'A'-'Z' '_']['a'-'z' 'A'-'Z' '0'-'9' '_' ' ' '<' '>']* '~'
+
 let blank = [' ' '\t']+
 
 let tyident = "'"['a'-'z' 'A'-'Z' '_']['a'-'z' 'A'-'Z' '0'-'9' '_']*
@@ -49,7 +51,6 @@ rule token = parse
   | "true" { TRUE }
   | "false" { FALSE }
   | "istuple" { ISTUPLE }
-  | "isnil" { ISNIL }
   | "isbool" { ISBOOL }
   | "isnum" { ISNUM }
   | "isnil" { ISNIL }
@@ -89,11 +90,8 @@ rule token = parse
   | "rec" { REC }
   | "shadow" { SHADOW }
   | ident as x { if x = "_" then UNDERSCORE else ID x }
+  | string_content as s { Printf.printf "%s" s; STRINGCONTENT s}
   | eof { EOF }
-  | "~" { parse_string lexbuf }
   | _ as c { failwith (sprintf "Unrecognized character: %c" c) }
 
-and parse_string = parse 
- | '~' { token lexbuf }
- | ([^ '~' '\\'] | '\\' ) + as s { STRINGCONTENT s }
  

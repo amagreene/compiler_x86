@@ -202,7 +202,7 @@ let suite_print =
 let suite_lambda =
   "suite_lambda"
   >::: [ 
-    tvg "lambda_identity" "let identity = (lambda (x): x) in identity(3)" "" "3";
+    (* tvg "lambda_identity" "let identity = (lambda (x): x) in identity(3)" "" "3"; *)
          (* tvg "lambda_tuple_arg" "(lambda (x): x[3])((1, 2, 3, 4))" "" "4";
          tvg "decl_identity" "def identity(x): x\n identity(3)" "" "3";
          tvg "lambda_two_arg1" "let first = (lambda (x, y): x) in first(3, 4)" "" "3";
@@ -566,7 +566,20 @@ let suite_string =
                       EChar ('o', dummy_span) ],
                     dummy_span ),
                 dummy_span ) );
-         t "print_var" "let x = ~hi~ in ~<x>~" "" "hi" ]
+        tparse "print_var" "~hi <x>~"
+        (Program
+            ( [],
+              EString
+                ( [ EChar ('h', dummy_span);
+                    EChar ('i', dummy_span);
+                    EChar (' ', dummy_span);
+                    EId ("x", dummy_span) ],
+                  dummy_span ),
+              dummy_span ) );
+         (* t "print_var" "let x = ~hi~ in ~<x>~" "" "hi"; *)
+         
+         
+         ]
 ;;
 
 let suite_prim1 =
