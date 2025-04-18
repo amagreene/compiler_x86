@@ -131,19 +131,23 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
       }
     }
     if (found_cached > -1) { continue; }
-    if ((val1 & TUPLE_MD_MASK) == TUPLE_MD && (val2 & TUPLE_MD_MASK) == TUPLE_MD) {
-      uint64_t *tup1 = (uint64_t*)(val1 - TUPLE_MD);
-      uint64_t *tup2 = (uint64_t*)(val2 - TUPLE_MD);
-      if (tup1[0] != tup2[0]) { ans = BOOL_FALSE; break; }
-      int tup_len_actual = tup1[0] / 2;
-      size = ensure_cache(&cache, last, size, tup_len_actual);
+
+    if ((val1 & HEAP_TAG_MASK) == HEAP_TAG && (val2 & HEAP_TAG_MASK) == HEAP_TAG) {
+      uint64_t *heap1 = (uint64_t*)(val1 - HEAP_TAG);
+      uint64_t *heap2 = (uint64_t*)(val2 - HEAP_TAG);
+      if (heap1[0] != heap2[0]) { ans = BOOL_FALSE; break; }
+      if (heap1[1] != heap2[1]) { ans = BOOL_FALSE; break; }
+      int len_actual = heap1[1] / 2;
+      // the dictionary size is the # of keys (not the # of things stored in the heap 
+      if ((heap1[0] & DICT_MD_MASK) == DICT_MD) { len_actual = len_actual * 2; }
+      size = ensure_cache(&cache, last, size, len_actual);
       if (size == 0) {
         free(cache);
         return BOOL_FALSE;
       }
-      for (int i = 1; i <= tup_len_actual; i++) {
-        cache[last].left = tup1[i];
-        cache[last].right = tup2[i];
+      for (int i = 2; i <= len_actual + 1; i++) {
+        cache[last].left = heap1[i];
+        cache[last].right = heap2[i];
         last++;
       }
       continue;
