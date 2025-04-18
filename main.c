@@ -40,6 +40,7 @@ const uint64_t CLOSURE_MD       = 0x000000000000000C;
 // MASKS
 const uint64_t NUM_TAG_MASK     = 0x0000000000000001;
 const uint64_t BOOL_TAG_MASK    = 0x000000000000000F;
+const uint64_t CHAR_TAG_MASK    = 0x000000000000000F;
 const uint64_t FWD_PTR_TAG_MASK = 0x0000000000000007;
 const uint64_t HEAP_TAG_MASK    = 0x0000000000000007;
 const uint64_t TUPLE_MD_MASK    = 0x0000000000000007;
@@ -166,14 +167,6 @@ char *heap_item_tostring(SNAKEVAL *addr) {
       sprintf(string, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF));
     }
     else {
-      /* if (!(addr >= FROM_S && addr < FROM_E) && !(addr >= TO_S && addr < TO_E)) { */
-      /*   fprintf(out, "DANGLING POINTER %p", addr); */
-      /*   return; */
-      /* } */
-      // Mark this tuple: save its length locally, then mark it
-
-      // by storing as a SNAKEVAL, we buy ourselves one bit!
-
       int len = (int)addr[1]/2;
       sprintf(string, "(");
       for (int i = 2; i <= len + 1; i++) {
@@ -185,14 +178,27 @@ char *heap_item_tostring(SNAKEVAL *addr) {
     }
   }
   else if ((addr[0] & CLOSURE_MD_MASK) == CLOSURE_MD) {
-    uint64_t* addr = (uint64_t*)(addr - CLOSURE_MD);
     sprintf(string, "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
   }
   else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
-    // TODO
+    int len = (int)addr[1]/2;
+    sprintf(string, "{");
+
+    for (int i = 2; i <= len + 1; i = i + 2) {
+      if (i > 2) strcat(string, ", ");
+      strcat(string, tostring(addr[i]));
+      strcat(string, " : ");
+      strcat(string, tostring(addr[i + 1]));
+    }
+    if (len == 1) strcat(string, ",");
+
+    strcat(string, "}");
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
-    // TODO
+    int len = (int)addr[1]/2;
+    for (int i = 2; i <= len + 1; i = i++) {
+      strcat(string, tostring(addr[i]));
+    }
   }
   else {
     sprintf(string, "Unknown heap value: %#018llx", *addr);
@@ -219,6 +225,12 @@ char* tostring(SNAKEVAL val) {
   }
   else if(val == BOOL_FALSE) {
     sprintf(string, "%s", "false");
+  }
+  else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
+    int untagged_val = ((int64_t)val - CHAR_TAG);
+    int ascii_val = untagged_val >> 4;
+    char character = (char)ascii_val;
+    sprintf(string, "%c", character);
   }
   else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
     uint64_t* addr = (uint64_t*)(val - HEAP_TAG);

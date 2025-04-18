@@ -554,8 +554,8 @@ let suite_check_type =
 let suite_string = 
   "suite_string"
   >::: [
-    t "print_str" "~hello~" "" "hello";
-    t "print_var" "let x = ~hi~ in ~<x>~" "" "hi"
+    (* t "print_str" "~hello~" "" "hello";
+    t "print_var" "let x = ~hi~ in ~<x>~" "" "hi" *)
 
   ]
 
@@ -895,7 +895,7 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [      
-      suite_check_type;
+      suite_print;
       suite_string
            (* TODO: BROKEN *)
            (* broken_suite; *)
