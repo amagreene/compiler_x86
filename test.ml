@@ -550,18 +550,24 @@ let suite_check_type =
          t "isdict_sub_expr" "isdict(3 == 5)" "" "false";
          t "isdict_list" "isdict((4, 2))" "" "false";
          t "isdict_nil" "isdict(nil)" "" "false";
-         t "isdict_emptydict" "isdict({})" "" "true";
-         
-         ]
+         t "isdict_emptydict" "isdict({})" "" "true" ]
 ;;
 
-let suite_string = 
+let suite_string =
   "suite_string"
-  >::: [
-    (* t "print_str" "~hello~" "" "hello";
-    t "print_var" "let x = ~hi~ in ~<x>~" "" "hi" *)
-
-  ]
+  >::: [ tparse "print_str" "~hello~"
+           (Program
+              ( [],
+                EString
+                  ( [ EChar ('h', dummy_span);
+                      EChar ('e', dummy_span);
+                      EChar ('l', dummy_span);
+                      EChar ('l', dummy_span);
+                      EChar ('o', dummy_span) ],
+                    dummy_span ),
+                dummy_span ) );
+         t "print_var" "let x = ~hi~ in ~<x>~" "" "hi" ]
+;;
 
 let suite_prim1 =
   "suite_prim1"
@@ -898,10 +904,9 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [      
-      (* suite_print;
+    >::: [ (* suite_print;
       suite_string *)
-      suite_lambda;
+           suite_string
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

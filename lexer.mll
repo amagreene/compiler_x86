@@ -95,6 +95,5 @@ rule token = parse
 
 and parse_string = parse 
  | '~' { token lexbuf }
- | ([^ '~' '\\'] | '\\' )+ as s { STRINGCONTENT s }
-
+ | ([^ '~' '\\'] | '\\' ) + as s { STRINGCONTENT s }
  
