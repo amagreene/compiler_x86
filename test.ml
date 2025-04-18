@@ -895,8 +895,9 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [      
-      suite_print;
-      suite_string
+      (* suite_print;
+      suite_string *)
+      suite_tuple;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

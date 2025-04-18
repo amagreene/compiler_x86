@@ -204,9 +204,9 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = []
+let native_fun_bindings = 
 
-(* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
+[("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
 (* TODO: ; ("tostring", (dummy_span, Some 1))*)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -2092,8 +2092,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       | CheckSize ->
           [ ILineComment "checking that tuple (arg1) matches expected size (arg2)";
             IMov (Reg RAX, e_reg_1);
-            ISub (Reg RAX, HexConst tuple_md);
-            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (0, RAX)));
+            ISub (Reg RAX, HexConst heap_tag);
+            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, RAX)));
             (* getting size *)
             IMov (Reg R11, e_reg_2);
             (* number is not a snakeval *)
@@ -2289,7 +2289,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IJe (Label expected_tuple_label);
             ILineComment "checking if tuple is nil";
             IMov (Reg RAX, compile_tuple);
-            ISub (Reg RAX, HexConst tuple_md);
+            ISub (Reg RAX, HexConst nil_tag);
             IMov (Reg R11, HexConst nil_address);
             ICmp (Reg RAX, Reg R11);
             IJe (Label err_nil_deref);
