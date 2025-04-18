@@ -1603,11 +1603,17 @@ let rec deepest_stack e env =
   max (helpA e) 0 (* if only parameters are used, helpA might return a negative value *)
 ;;
 
+let get_imm_tag e =
+      match e with
+      | ImmNum (_, t) | ImmBool (_, t) | ImmId (_, t) | ImmNil t | ImmChar (_, t) -> t
+      ;;    
+
 let rec replicate x i =
   if i = 0 then
     []
   else
     x :: replicate x (i - 1)
+
 
 and reserve size tag =
   let ok = sprintf "$memcheck_%d" tag in
@@ -1852,6 +1858,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       @ [ILabel end_label]
   | CPrim1 (op, expr, tag) -> (
       let e_reg = compile_imm expr current_env in
+      let expr_tag = get_imm_tag expr in 
       match op with
       | Add1 | Sub1 ->
           let is_bool_instr =
@@ -1887,18 +1894,19 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg R11, const_false);
             IOr (Reg RAX, Reg R11) ]
       | IsChar ->
+          let end_label = sprintf "is_char_end_%d" expr_tag in 
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
-            IMov (Reg RAX, e_reg);
+            IMov (Reg R10, e_reg);
+            IMov (Reg RAX, const_true);
             IMov (Reg R11, HexConst char_tag_mask);
-            IAnd (Reg RAX, Reg R11);
+            IAnd (Reg R10, Reg scratch_reg);
             (* preserves only last tagged bits *)
-            IMov (Reg R11, Const 1L);
-            IMov (Reg CL, Reg AL);
-            IShl (Reg R11, Reg CL);
-            IShl (Reg R11, Const (Int64.sub 63L char_tag));
-            IMov (Reg RAX, Reg R11);
-            IMov (Reg R11, const_false);
-            IOr (Reg RAX, Reg R11) ]
+            IMov (Reg scratch_reg, HexConst char_tag);
+            ICmp (Reg R10, Reg scratch_reg);
+            IJe (Label end_label);
+            IMov (Reg RAX, const_false);
+            ILabel end_label;
+            ]
       | IsNum ->
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
             IMov (Reg RAX, e_reg);
@@ -1956,7 +1964,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg R11, const_false);
             IOr (Reg RAX, Reg R11) ]
       | IsString | IsDict | IsClosure ->
-          let end_label = sprintf "check_tag_%d" tag in
+          let end_label = sprintf "check_tag_%d" expr_tag in
           let meta_data =
             match op with
             | IsString -> string_md
@@ -2231,18 +2239,32 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             let error_check_val =
               match e with
               | CString _ ->
-                  let isString =
+                  let list_elem_tag = get_imm_tag list_val in 
+                  let end_label = sprintf "str_content_valid_%d" list_elem_tag in 
+                  let isChar =
                     compile_cexpr
                       (CPrim1 (IsChar, list_val, tag))
                       overall_env current_env num_args is_tail
                   in
-                  let check_result =
-                    [ IMov (Reg scratch_reg, const_false);
-                      IMov (Reg RDI, compiled_val);
+                  let check_char_result =
+                    [ IMov (Reg scratch_reg, const_true);
+                      IMov (Reg RSI, compiled_val);
                       ICmp (Reg RAX, Reg scratch_reg);
-                      IJe (Label err_str_not_char) ]
+                      IJe (Label end_label) ]
                   in
-                  isString @ check_result
+                  let isStr =
+                    compile_cexpr
+                      (CPrim1 (IsString, list_val, tag))
+                      overall_env current_env num_args is_tail
+                  in
+                  let check_str_result =
+                    [ IMov (Reg scratch_reg, const_false);
+                      IMov (Reg RSI, compiled_val);
+                      ICmp (Reg RAX, Reg scratch_reg);
+                      IJe (Label err_str_not_char);
+                      ILabel (end_label) ]
+                  in
+                  isChar @ check_char_result @ isStr @ check_str_result
               | _ -> []
             in
             let new_mov_instr =
@@ -2358,8 +2380,10 @@ and compile_imm e env =
   | ImmId (x, _) -> find env x
   | ImmNil _ -> HexConst (Int64.add nil_address nil_tag)
   | ImmChar (c, _) ->
+      Printf.printf "compiling immediate: ";
+      Printf.printf "%c\n" c;
       let char_code = Int64.of_int (Char.code c) in
-      Const (Int64.add (Int64.shift_left char_code 3) tuple_md)
+      Const (Int64.add (Int64.shift_left char_code 4) char_tag)
 
 and args_help args regs =
   match (args, regs) with

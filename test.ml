@@ -555,7 +555,9 @@ let suite_check_type =
 
 let suite_string =
   "suite_string"
-  >::: [ tparse "print_str" "~hello~"
+  >::: [ 
+    
+  (* tparse "print_str" "~hello~"
            (Program
               ( [],
                 EString
@@ -575,8 +577,10 @@ let suite_string =
                     EChar (' ', dummy_span);
                     EId ("x", dummy_span) ],
                   dummy_span ),
-              dummy_span ) );
-         (* t "print_var" "let x = ~hi~ in ~<x>~" "" "hi"; *)
+              dummy_span ) ); *)
+         t "print_var" "let x = ~hi~ in ~<x>~" "" "hi";
+         t "print_basic" "~hi~" "" "hi";
+
          
          
          ]

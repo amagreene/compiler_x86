@@ -66,6 +66,8 @@ const uint64_t ERR_CALL_NOT_CLOSURE = 14;
 const uint64_t ERR_CALL_ARITY_ERR   = 15;
 const uint64_t ERR_INDEX_NOT_NUM    = 16;
 const uint64_t ERR_UNPACK_TUPLE     = 17;
+const uint64_t ERR_STR_NOT_CHAR     = 18;
+const uint64_t ERR_KEY_NOT_STR      = 19;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -200,7 +202,7 @@ char *heap_item_tostring(SNAKEVAL *addr) {
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
     int len = (int)addr[1]/2;
-    for (int i = 2; i <= len + 1; i = i++) {
+    for (int i = 2; i < len + 2; i++) {
       strcat(string, tostring(addr[i]));
     }
   }
@@ -222,6 +224,7 @@ char* tostring(SNAKEVAL val) {
     sprintf(string, "%s", "nil");
   }
   else if((val & NUM_TAG_MASK) == NUM_TAG) {
+    fprintf(stderr, "estoy en numero!!\n");
     sprintf(string, "%lld", ((int64_t)val / 2));
   }
   else if(val == BOOL_TRUE) {
@@ -231,6 +234,7 @@ char* tostring(SNAKEVAL val) {
     sprintf(string, "%s", "false");
   }
   else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
+    fprintf(stderr, "estoy aqui!!\n");
     int untagged_val = ((int64_t)val - CHAR_TAG);
     int ascii_val = untagged_val >> 4;
     char character = (char)ascii_val;
@@ -400,6 +404,12 @@ void error(uint64_t code, SNAKEVAL val) {
     break;
   case ERR_UNPACK_TUPLE: 
     fprintf(stderr, "Error: number of values to unpack does not match size of tuple: "); printHelp(stderr, val);
+    break;
+  case ERR_STR_NOT_CHAR: 
+    fprintf(stderr, "Error: string must be made of characters. Got invalid character with value: "); printHelp(stderr, val);
+    break;
+  case ERR_KEY_NOT_STR: 
+    fprintf(stderr, "Error: dictionary keys must be strings. Got key of value: "); printHelp(stderr, val);
     break;
   default:
     fprintf(stderr, "Error: Unknown error code: %llu, val: ", code); printHelp(stderr, val);
