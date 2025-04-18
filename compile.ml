@@ -204,9 +204,9 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = 
+let native_fun_bindings = []
 
-[("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
+(* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
 (* TODO: ; ("tostring", (dummy_span, Some 1))*)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -1773,6 +1773,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ([], 4, -1, []) free_variables
       in
       let valid_env = new_env @ lambda_env in
+      Printf.printf "number of free vars: %d" num_free_vars;
       let total_heap_alignment = (4 + num_free_vars + padding) * word_size in
       (* FIXME: reserve heap_addition lambda_tag *)
       let garbage_collection = [] in
@@ -1815,9 +1816,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           (* The number of args that a lambda takes in will be stored a a SNAKEVAL, 
                not as its actual value. This avoids these values being confused as pointers 
                during garbage collection. *)
-          IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Const closure_md);
+          IMov (Sized (QWORD_PTR, RegOffset (meta_data_index, heap_reg)), Const closure_md);
           IMov
-            (Sized (QWORD_PTR, RegOffset (1, heap_reg)), Const (Int64.of_int (List.length args * 2)));
+            (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const (Int64.of_int (List.length args * 2)));
           ILea (Reg scratch_reg, RelLabel temp_name_start);
           IMov (Sized (QWORD_PTR, RegOffset (2, heap_reg)), Reg scratch_reg);
           IMov (Sized (QWORD_PTR, RegOffset (3, heap_reg)), Const (Int64.of_int (num_free_vars * 2)))
@@ -1954,12 +1955,13 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg RAX, Reg R11);
             IMov (Reg R11, const_false);
             IOr (Reg RAX, Reg R11) ]
-      | IsString | IsDict ->
+      | IsString | IsDict | IsClosure ->
           let end_label = sprintf "check_tag_%d" tag in
           let meta_data =
             match op with
             | IsString -> string_md
             | IsDict -> dict_md
+            | IsClosure -> closure_md
             | _ -> raise (InternalCompilerError "impossible")
           in
           let is_heap_item =
@@ -2100,7 +2102,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             ICmp (Reg RAX, Reg R11);
             IMov (Reg RSI, e_reg_2);
             IJne (Label err_unpack_tuple) ] )
-  | CApp (lambda_name, args, Snake, _tag) ->
+  | CApp (lambda_name, args, Snake, tag) ->
       let func_name =
         match lambda_name with
         | ImmId (id, _) -> id
@@ -2146,20 +2148,17 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | _ -> compiled_lambda
       in
       [ (* check if closure, error if not *)
-        ILineComment (sprintf "checking that %s is actually a function" func_name);
+        ILineComment (sprintf "checking that %s is actually a function" func_name); ]
+      @  compile_cexpr (CPrim1 (IsClosure, lambda_name, tag)) overall_env current_env num_args is_tail
+
         (* moving into RSI in case we call error *)
-        IMov (Reg RSI, compiled_lambda);
-        IMov (Reg RAX, compiled_lambda);
-        IMov (Reg scratch_reg, Reg RAX);
-        IAnd (Reg scratch_reg, HexConst heap_tag_mask);
-        ICmp (Reg scratch_reg, HexConst heap_tag);
+      @ [
+        IMov (Reg scratch_reg, const_true);
+        ICmp (Reg RAX, Reg scratch_reg);
         IJne (Label err_call_not_closure);
         (* check that the meta data block holds the closure_md*)
-        ISub (Reg scratch_reg, HexConst heap_tag);
-        IMov (Reg scratch_reg, RegOffset (meta_data_index, scratch_reg));
-        ICmp (Reg scratch_reg, HexConst closure_md);
-        IJne (Label err_call_not_closure);
         (* untag closure *)
+        IMov (Reg RAX, compiled_lambda);
         ISub (Reg RAX, HexConst heap_tag);
         (* Will be comparing the arity to the SNAKEVAL, not the actual value as that is how
                it is stored in the closure *)
@@ -2175,7 +2174,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IMov (Reg scratch_reg, compiled_lambda_move);
           IPush (Reg scratch_reg);
           ICall (RegOffset (1, RAX)) ]
-      @ [(* cleaning up stack *) IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
+      @ [(* cleaning up stack *)
+          IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
   | CApp (lambda_name, args, Native, _tag) -> (
     match lambda_name with
     | ImmId (name, _) -> (

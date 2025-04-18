@@ -25,6 +25,7 @@ type prim1 =
   | IsNil
   | IsString
   | IsChar
+  | IsClosure
   | Not
   | PrintStack
   | Length 

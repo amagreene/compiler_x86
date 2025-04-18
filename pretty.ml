@@ -24,6 +24,7 @@ let string_of_op1 op =
   | IsNil -> "isnil"
   | IsString -> "isstring"
   | IsChar -> "ischar"
+  | IsClosure -> "isclosure"
   | Length -> "length"
 ;;
 
@@ -42,6 +43,7 @@ let name_of_op1 op =
   | IsNil -> "IsNil"
   | IsString -> "IsString"
   | IsChar -> "IsChar"
+  | IsClosure -> "IsClosure"
   | Length -> "Length"
 ;;
 

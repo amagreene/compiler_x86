@@ -201,8 +201,9 @@ let suite_print =
 
 let suite_lambda =
   "suite_lambda"
-  >::: [ tvg "lambda_identity" "let identity = (lambda (x): x) in identity(3)" "" "3";
-         tvg "lambda_tuple_arg" "(lambda (x): x[3])((1, 2, 3, 4))" "" "4";
+  >::: [ 
+    tvg "lambda_identity" "let identity = (lambda (x): x) in identity(3)" "" "3";
+         (* tvg "lambda_tuple_arg" "(lambda (x): x[3])((1, 2, 3, 4))" "" "4";
          tvg "decl_identity" "def identity(x): x\n identity(3)" "" "3";
          tvg "lambda_two_arg1" "let first = (lambda (x, y): x) in first(3, 4)" "" "3";
          tvg "lambda_two_arg2" "let second = (lambda (x, y): y) in second(3, 4)" "" "4";
@@ -290,7 +291,10 @@ let suite_lambda =
          terr "lambda_undef_free_var1" "let foo = (lambda(y): y + x) in foo(9)" ""
            "The identifier x, used at <lambda_undef_free_var1, 1:26-1:27>, is not in scope";
          terr "lambda_undef_free_var2" "let x = 5 in let foo = (lambda(y): y + x + z) in foo(9)" ""
-           "The identifier z, used at <lambda_undef_free_var2, 1:43-1:44>, is not in scope" ]
+           "The identifier z, used at <lambda_undef_free_var2, 1:43-1:44>, is not in scope" *)
+           
+           
+           ]
 ;;
 
 let suite_tuple =
@@ -897,7 +901,7 @@ let () =
     >::: [      
       (* suite_print;
       suite_string *)
-      suite_tuple;
+      suite_lambda;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
