@@ -223,16 +223,13 @@ char *heap_item_tostring(SNAKEVAL *addr) {
 }
 
 
-char* tostring(SNAKEVAL val) {
-  // printf(stdout, "%s", "tostringing");
-
+char* tostring(SNAKEVAL val) {  
   char string[1024];
   string[0] = '\0';   // initialize as empty string
   if (val == NIL) {
     sprintf(string, "%s", "nil");
   }
   else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    // fprintf(stderr, "estoy en numero!!\n");
     sprintf(string, "%lld", ((int64_t)val / 2));
   }
   else if(val == BOOL_TRUE) {
@@ -242,14 +239,12 @@ char* tostring(SNAKEVAL val) {
     sprintf(string, "%s", "false");
   }
   else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
-    // fprintf(stderr, "estoy aqui!!\n");
     int untagged_val = ((int64_t)val - CHAR_TAG);
     int ascii_val = untagged_val >> 4;
     char character = (char)ascii_val;
     sprintf(string, "%c", character);
   }
   else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
-    // printf(stdout, "%s", "found heap item");
     uint64_t* addr = (uint64_t*)(val - HEAP_TAG);
     return heap_item_tostring(addr);
   }
@@ -265,8 +260,6 @@ char* tostring(SNAKEVAL val) {
 
 
 void printHelp(FILE *out, SNAKEVAL val) {
-  // printf(stdout, "%s", "printhelping");
-
   char *string = tostring(val);
   fprintf(out, "%s", string);
   free(string);

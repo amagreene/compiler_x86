@@ -1990,7 +1990,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           is_heap_item @ is_string
       | Length -> failwith "Todo"
       | Print ->
-          [ILineComment "prepeparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
+          [ILineComment "preparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->
           let is_num_instr =
             compile_cexpr (CPrim1 (IsNum, expr, tag)) overall_env current_env num_args is_tail
