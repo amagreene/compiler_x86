@@ -204,9 +204,7 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = []
-
-(* [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))] *)
+let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
 (* TODO: ; ("tostring", (dummy_span, Some 1))*)
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -1604,16 +1602,15 @@ let rec deepest_stack e env =
 ;;
 
 let get_imm_tag e =
-      match e with
-      | ImmNum (_, t) | ImmBool (_, t) | ImmId (_, t) | ImmNil t | ImmChar (_, t) -> t
-      ;;    
+  match e with
+  | ImmNum (_, t) | ImmBool (_, t) | ImmId (_, t) | ImmNil t | ImmChar (_, t) -> t
+;;
 
 let rec replicate x i =
   if i = 0 then
     []
   else
     x :: replicate x (i - 1)
-
 
 and reserve size tag =
   let ok = sprintf "$memcheck_%d" tag in
@@ -1779,7 +1776,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           ([], 4, -1, []) free_variables
       in
       let valid_env = new_env @ lambda_env in
-      Printf.printf "number of free vars: %d" num_free_vars;
       let total_heap_alignment = (4 + num_free_vars + padding) * word_size in
       (* FIXME: reserve heap_addition lambda_tag *)
       let garbage_collection = [] in
@@ -1790,8 +1786,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         else
           var_count
       in
-      let stack_size = Int64.of_int ((word_size * align_stack) + 16) in
       let stack_size_in_words = align_stack + 2 in
+      let stack_size = Int64.of_int (stack_size_in_words * word_size) in
       [ IJmp (Label temp_name_end);
         ILabel temp_name_start;
         IPush (Reg RBP);
@@ -1824,7 +1820,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                during garbage collection. *)
           IMov (Sized (QWORD_PTR, RegOffset (meta_data_index, heap_reg)), Const closure_md);
           IMov
-            (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const (Int64.of_int (List.length args * 2)));
+            ( Sized (QWORD_PTR, RegOffset (size_index, heap_reg)),
+              Const (Int64.of_int (List.length args * 2)) );
           ILea (Reg scratch_reg, RelLabel temp_name_start);
           IMov (Sized (QWORD_PTR, RegOffset (2, heap_reg)), Reg scratch_reg);
           IMov (Sized (QWORD_PTR, RegOffset (3, heap_reg)), Const (Int64.of_int (num_free_vars * 2)))
@@ -1858,7 +1855,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       @ [ILabel end_label]
   | CPrim1 (op, expr, tag) -> (
       let e_reg = compile_imm expr current_env in
-      let expr_tag = get_imm_tag expr in 
+      let expr_tag = get_imm_tag expr in
       match op with
       | Add1 | Sub1 ->
           let is_bool_instr =
@@ -1894,7 +1891,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg R11, const_false);
             IOr (Reg RAX, Reg R11) ]
       | IsChar ->
-          let end_label = sprintf "is_char_end_%d" expr_tag in 
+          let end_label = sprintf "is_char_end_%d" expr_tag in
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
             IMov (Reg R10, e_reg);
             IMov (Reg RAX, const_true);
@@ -1905,8 +1902,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             ICmp (Reg R10, Reg scratch_reg);
             IJe (Label end_label);
             IMov (Reg RAX, const_false);
-            ILabel end_label;
-            ]
+            ILabel end_label ]
       | IsNum ->
           [ ILineComment (sprintf "Performing %s" (string_of_op1 op));
             IMov (Reg RAX, e_reg);
@@ -2156,34 +2152,35 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | _ -> compiled_lambda
       in
       [ (* check if closure, error if not *)
-        ILineComment (sprintf "checking that %s is actually a function" func_name); ]
-      @  compile_cexpr (CPrim1 (IsClosure, lambda_name, tag)) overall_env current_env num_args is_tail
-
-        (* moving into RSI in case we call error *)
-      @ [
-        IMov (Reg scratch_reg, const_true);
-        ICmp (Reg RAX, Reg scratch_reg);
-        IJne (Label err_call_not_closure);
-        (* check that the meta data block holds the closure_md*)
-        (* untag closure *)
-        IMov (Reg RAX, compiled_lambda);
-        ISub (Reg RAX, HexConst heap_tag);
-        (* Will be comparing the arity to the SNAKEVAL, not the actual value as that is how
+        ILineComment (sprintf "checking that %s is actually a function" func_name) ]
+      @ compile_cexpr
+          (CPrim1 (IsClosure, lambda_name, tag))
+          overall_env current_env num_args is_tail
+      (* moving into RSI in case we call error *)
+      @ [ IMov (Reg scratch_reg, const_true);
+          IMov (Reg RSI, compiled_lambda);
+          ICmp (Reg RAX, Reg scratch_reg);
+          IJne (Label err_call_not_closure);
+          (* check that the meta data block holds the closure_md*)
+          (* untag closure *)
+          IMov (Reg RAX, compiled_lambda);
+          ISub (Reg RAX, HexConst heap_tag);
+          (* Will be comparing the arity to the SNAKEVAL, not the actual value as that is how
                it is stored in the closure *)
-        ILineComment (sprintf "checking arity for %s" func_name);
-        ICmp (Sized (QWORD_PTR, RegOffset (size_index, RAX)), arg_length);
-        IMov (Reg RSI, arg_length);
-        IJne (Label err_call_arity);
-        ILineComment "moving heap_end_addr to rdi";
-        IMov (Reg RDI, heap_bottom);
-        ILineComment "making function call" ]
-      @ buffer_arg @ actual_moving_args
+          ILineComment (sprintf "checking arity for %s" func_name);
+          ICmp (Sized (QWORD_PTR, RegOffset (size_index, RAX)), arg_length);
+          IMov (Reg RSI, arg_length);
+          IJne (Label err_call_arity);
+          ILineComment "moving heap_end_addr to rdi";
+          IMov (Reg RDI, heap_bottom);
+          ILineComment "making function call" ]
+      @ buffer_arg
+      @ actual_moving_args
       @ [ ILineComment "moving the compiled_lambda";
           IMov (Reg scratch_reg, compiled_lambda_move);
           IPush (Reg scratch_reg);
-          ICall (RegOffset (1, RAX)) ]
-      @ [(* cleaning up stack *)
-          IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
+          ICall (RegOffset (2, RAX)) ]
+      @ [(* cleaning up stack *) IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
   | CApp (lambda_name, args, Native, _tag) -> (
     match lambda_name with
     | ImmId (name, _) -> (
@@ -2239,8 +2236,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             let error_check_val =
               match e with
               | CString _ ->
-                  let list_elem_tag = get_imm_tag list_val in 
-                  let end_label = sprintf "str_content_valid_%d" list_elem_tag in 
+                  let list_elem_tag = get_imm_tag list_val in
+                  let end_label = sprintf "str_content_valid_%d" list_elem_tag in
                   let isChar =
                     compile_cexpr
                       (CPrim1 (IsChar, list_val, tag))
@@ -2262,7 +2259,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                       IMov (Reg RSI, compiled_val);
                       ICmp (Reg RAX, Reg scratch_reg);
                       IJe (Label err_str_not_char);
-                      ILabel (end_label) ]
+                      ILabel end_label ]
                   in
                   isChar @ check_char_result @ isStr @ check_str_result
               | _ -> []
