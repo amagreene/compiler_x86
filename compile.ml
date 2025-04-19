@@ -73,6 +73,8 @@ let err_KEY_MISSING       = 20L
 let err_STR_TO_INT        = 21L
 let err_FIND_NOT_DICT     = 22L
 
+let err_NOT_HEAP_ITEM      = 23L
+
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
 
 let first_six_args_registers = [RDI; RSI; RDX; RCX; R8; R9]
@@ -130,6 +132,8 @@ let err_key_missing = "?err_key_missing"
 let err_str_to_int = "?err_str_to_int"
 
 let err_find_not_dict = "?err_find_not_dict"
+
+let err_not_heap_item = "?err_not_heap_item"
 
 let heap_end_label = "?HEAP_END"
 
@@ -1938,7 +1942,16 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               ILabel end_label ]
           in
           is_heap_item @ is_string
-      | Length -> failwith "Todo"
+      | Length -> 
+          compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail @
+          [ IMov (Reg scratch_reg, const_true);
+            ICmp (Reg RAX, Reg scratch_reg);
+            IMov (Reg RSI, e_reg);
+            IJne (Label err_not_heap_item);
+            IMov (Reg scratch_reg, e_reg);
+            IMov (Reg scratch_reg, (RegOffset (size_index, scratch_reg)));
+            IMov (Reg RAX, Reg scratch_reg);
+          ]
       | Print ->
           [ILineComment "preparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->
@@ -2445,6 +2458,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
        %s:%s\n\
        %s:%s\n\
        %s:%s\n\
+       %s:%s\n\
        %s:%s\n"
       err_cmp_not_num
       (to_asm (native_call (Label "?error") [Const err_COMP_NOT_NUM; Reg RSI]))
@@ -2486,6 +2500,8 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
       (to_asm (native_call (Label "?error") [Const err_KEY_NOT_STR; Reg RSI]))
       err_find_not_dict
       (to_asm (native_call (Label "?error") [Const err_FIND_NOT_DICT; Reg RSI]))
+      err_not_heap_item
+      (to_asm (native_call (Label "?error") [Const err_NOT_HEAP_ITEM; Reg RSI]))
   in
   match anfed with
   | AProgram (body, tag) ->

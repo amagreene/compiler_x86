@@ -588,8 +588,9 @@ let suite_string =
                     EId ("x", dummy_span) ],
                   dummy_span ),
               dummy_span ) ); *)
-         t "print_var" "let x = ~hi~ in ~<x>~" "" "hi";
+         t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" "" "privet hi hola";
          t "print_basic" "~hi~" "" "hi";
+         (* t "length_str" "length(~hi~)" "" "2"; *)
 
          
          
@@ -945,7 +946,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_tuple;
+           suite_string;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

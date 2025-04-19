@@ -110,21 +110,28 @@ tostring(tuple)
 tostring(bool)
 use double quotes and single quotes interchangeably (as long as they match)
 
+# String invariants
+
+- All characters are stored as SNAKEVAL chars on the heap
+- All contents of a string are characters (meaning that format strings are just a construction form)
+
 
 # Implementation
 
-| operation             | operands          | type      |
-| --------------------- | ----------------- | --------- |
-| length                | dict/string/tuple | prim1     |
-| isheapitem (INTERNAL) | any               | prim1     |
-| isdict                | any               | prim1     |
-| isnil                 | any               | prim1     |
-| isstring              | any               | prim1     |
-| ischar                | any               | prim1     |
-| get_keys              | dict              | native    |
-| tostring              |                   | native    |
-| stringtoint           |                   | native    |
-| concat                | 2 str, 2 tup      | native    | 
+| operation             | operands              | type      |
+| --------------------- | --------------------- | --------- |
+| length                | dict/string/tuple     | prim1     |
+| isheapitem (INTERNAL) | any                   | prim1     |
+| isdict                | any                   | prim1     |
+| isnil                 | any                   | prim1     |
+| isstring              | any                   | prim1     |
+| ischar                | any                   | prim1     |
+| get_keys              | dict                  | native    |
+| tostring              |                       | native    |
+| stringtoint           |                       | native    |
+| concat                | 2 str, 2 tup          | native    | 
+| getItem               | thing, index          | native    |  --> helper for EGetItem
+| setItem               | thing, index, new_val | native    |  --> helper for ESetItem
 
 new exprs:
 dict
