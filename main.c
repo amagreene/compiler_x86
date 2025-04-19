@@ -199,7 +199,7 @@ char *heap_item_tostring(SNAKEVAL *addr) {
     for (int i = 2; i <= len + 1; i = i + 2) {
       if (i > 2) strcat(string, ", ");
       strcat(string, tostring(addr[i]));
-      strcat(string, " : ");
+      strcat(string, ": ");
       strcat(string, tostring(addr[i + 1]));
     }
     if (len == 1) strcat(string, ",");

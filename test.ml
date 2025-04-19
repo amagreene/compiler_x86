@@ -546,7 +546,21 @@ let suite_check_type =
          t "isdict_sub_expr" "isdict(3 == 5)" "" "false";
          t "isdict_list" "isdict((4, 2))" "" "false";
          t "isdict_nil" "isdict(nil)" "" "false";
-         t "isdict_emptydict" "isdict({})" "" "true" ]
+         t "isdict_emptydict" "isdict({})" "" "true";
+         t "isdict_nonempty" "isdict({~hi~: 3, ~hello~: 7})" "" "true";
+         (* isstring *)
+         t "isstring_number" "isstring(4)" "" "false";
+         t "isstring_true" "isstring(true)" "" "false";
+         t "isstring_false" "isstring(false)" "" "false";
+         t "isstring_lambda" "isstring((lambda(x): x))" "" "false";
+         t "isstring_sub_expr" "isstring(3 == 5)" "" "false";
+         t "isstring_basic_list" "isstring((4, 2))" "" "false";
+         t "isstring_empty_list" "isstring(())" "" "false";
+         t "istring_emptydict" "isstring({})" "" "false";
+         t "isstring_nonempty" "isstring({~hi~: 3, ~hello~: 7})" "" "false";
+         t "isstring_emptystring" "isstring(~~)" "" "true";
+         t "isstring_string" "isstring(~hiealdkj~)" "" "true";
+         ]
 ;;
 
 let suite_string =
@@ -576,6 +590,18 @@ let suite_string =
               dummy_span ) ); *)
          t "print_var" "let x = ~hi~ in ~<x>~" "" "hi";
          t "print_basic" "~hi~" "" "hi";
+
+         
+         
+         ]
+;;
+
+let suite_dict =
+  "suite_dict"
+  >::: [ 
+
+      t "print_dict_empty" "{}" "" "{}";
+      t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}";
 
          
          
@@ -919,7 +945,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_lambda
+           suite_dict;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

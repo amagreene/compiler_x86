@@ -2206,9 +2206,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | CString (items, _) -> (items, string_md)
         | CTuple (items, _) -> (items, tuple_md)
         | CDict (key_values, _) ->
-            ( List.fold_left
-                (fun flattened_list (key, value) -> key :: value :: flattened_list)
-                [] key_values,
+            ( List.fold_right
+                (fun (key, value) flattened_list -> key :: value :: flattened_list)
+                 key_values [],
               dict_md )
         | _ -> raise (InternalCompilerError "impossible")
       in
@@ -2377,8 +2377,6 @@ and compile_imm e env =
   | ImmId (x, _) -> find env x
   | ImmNil _ -> HexConst (Int64.add nil_address nil_tag)
   | ImmChar (c, _) ->
-      Printf.printf "compiling immediate: ";
-      Printf.printf "%c\n" c;
       let char_code = Int64.of_int (Char.code c) in
       Const (Int64.add (Int64.shift_left char_code 4) char_tag)
 
