@@ -592,9 +592,18 @@ let suite_string =
          t "print_basic" "~hi~" "" "hi";
          (* t "length_str" "length(~hi~)" "" "2"; *)
 
-         
-         
-         ]
+         t "tostring_int" "toString(4)" "" "4";
+         t "tostring_true" "toString(true)" "" "true";
+         t "tostring_false" "toString(false)" "" "false";
+         t "tostring_nil" "toString(nil)" "" "nil";
+         t "tostring_tup0" "toString(())" "" "()";
+         t "tostring_tup1" "toString((1,))" "" "(1,)";
+         t "tostring_tup2" "toString((1, 2))" "" "(1, 2)";
+
+         t "tostring_string" "toString(~hello~)" "" "~hello~";
+
+
+          ]
 ;;
 
 let suite_dict =

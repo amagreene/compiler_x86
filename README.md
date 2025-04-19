@@ -158,6 +158,8 @@ metadata, size, .....
 closures
 [heap metadata, arity, code pointer, # free vars, var 1, var 2, padding?]
 
+string
+metadata, length (snakeval number of chars), ....
 
 
 concat(concat(a, b), c)

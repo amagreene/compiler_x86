@@ -155,10 +155,7 @@ let prim_bindings =
 let native_fun_bindings =
   [ ("input", (dummy_span, Some 0));
     ("equal", (dummy_span, Some 2));
-    (* ("toString", (dummy_span, Some 1));
-    ("stringToInt", (dummy_span, Some 1)); *)
-    
-    ]
+    ("toString", (dummy_span, Some 1)) (* ("toint", (dummy_span, Some 1));  *) ]
 ;;
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -2146,17 +2143,18 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       @ [(* cleaning up stack *) IAdd (Reg RSP, Const (Int64.of_int (word_size * stack_remove)))]
   | CApp (lambda_name, args, Native, _tag) -> (
     match lambda_name with
-    | ImmId (name, _) -> (
+    | ImmId (name, _) ->
         let fun_name = List.hd (String.split_on_char '_' name) in
-        match fun_name with
-        | "input" -> [ICall (Label "?input")]
-        | "equal" ->
-            let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
-            native_call (Label "?equal") compiled_args
-        | "toString" -> failwith "TODO"
-        | "stringToInt" -> failwith "TODO"
-        | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
-        )
+        let native_label =
+          match fun_name with
+          | "input" -> "?input"
+          | "equal" -> "?equal"
+          | "toString" -> "?toString"
+          | "stringToInt" -> "?stringToInt"
+          | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
+        in
+        let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
+        native_call (Label native_label) compiled_args
     | _ -> raise (InternalCompilerError "Native function name must be an ImmId") )
   | CApp (_, _, _, _) ->
       raise
@@ -2429,6 +2427,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
      extern ?print\n\
      extern ?print_stack\n\
      extern ?equal\n\
+     extern ?toString\n\
      extern ?try_gc\n\
      extern ?naive_print_heap\n\
      extern ?HEAP\n\
