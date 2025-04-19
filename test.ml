@@ -945,7 +945,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_dict;
+           suite_lambda;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

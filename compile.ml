@@ -172,8 +172,10 @@ let prim_bindings =
 let native_fun_bindings =
   [ ("input", (dummy_span, Some 0));
     ("equal", (dummy_span, Some 2));
-    ("tostring", (dummy_span, Some 1));
-    ("toint", (dummy_span, Some 1)); ]
+    (* ("toString", (dummy_span, Some 1));
+    ("stringToInt", (dummy_span, Some 1)); *)
+    
+    ]
 ;;
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -1706,9 +1708,9 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let num_free_vars = List.length free_variables in
       let padding =
         if num_free_vars mod 2 = 0 then
-          1
-        else
           0
+        else
+          1
       in
       let heap_addition = Int64.of_int ((4 + num_free_vars + padding) * word_size) in
       let move_args_into_closure_instr =
