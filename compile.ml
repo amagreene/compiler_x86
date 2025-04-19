@@ -26,27 +26,6 @@ let print_env env =
   List.iter (fun (tag, name_envt) -> Printf.printf "  %d -> \n" tag; print_name_env name_envt) env
 ;;
 
-(* let print_name_envt (env : (string * arg) list) =
-  let print_pair (name, a) =
-    Printf.printf "(%s, " name;
-    print_string (arg_to_asm a);
-    print_string ")"
-  in
-  print_string "[";
-  List.iteri (fun i pair ->
-    if i > 0 then print_string "; ";
-    print_pair pair
-  ) env;
-  print_string "]"
-
-let print_tag_envt_of_name_envt (env : ((tag * (string * int) list) list)) =
-  let entries = List.map (fun (tag, name_env) ->
-    Printf.printf "(%s, " (string_of_int tag);
-     (print_name_envt name_env);
-      print_string ")"
-  ) env in
-  Printf.printf "[%s]\n" (String.concat "; " entries) *)
-
 let size_index = 1
 let meta_data_index = 0
 let heap_bottom = RegOffset (0, RSP)
@@ -1468,7 +1447,7 @@ let register_allocation (prog : tag aprogram) : tag aprogram * arg name_envt tag
         ns_aexpr els current_closure thn_env
     | CLambda (args, body, (_, lambda_tag)) ->
         (* IDEA -- Should arguments have the same access control?  *)
-        let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 4, RBP))) args in
+        let arg_env = List.mapi (fun i a -> (a, RegOffset (i + 3, RBP))) args in
         let lambda_env = [(lambda_tag, arg_env)] in
         let new_env = overall_env @ lambda_env in
         ns_aexpr body lambda_tag new_env

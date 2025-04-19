@@ -403,10 +403,10 @@ let suite_tuple =
          t "desturcturing_sublists_basecase" "let t = (1, ((2, 3), 4)) in let (x, (y, z)) = t in x"
            "" "1";
          t "destructuring_op_on_subexpr"
-           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12";
+           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12"; 
          t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
            "3";
-         t "destructuring_func_args_multiple"
+          t "destructuring_func_args_multiple"
            "def addpairs((x1, y1), (x2, y2)): x1 + y1 + x2 + y2\n addpairs((1, 2), (3, 4))" "" "10";
          t "destructuring_mult_destrc_input_outputs"
            "def addpairs((x1, y1), (x2, y2)): x1 + x2 + y1 + y2\n\
@@ -436,7 +436,7 @@ let suite_tuple =
          t "tuple_eq_cycle"
            "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false";
          (* test that tuple evaluation order is left to right *)
-         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ]
+         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ] 
 ;;
 
 (* Only about half of these tests work with garbage collection *)
@@ -945,7 +945,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_lambda;
+           suite_tuple;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
