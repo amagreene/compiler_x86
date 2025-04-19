@@ -48,90 +48,51 @@ let print_tag_envt_of_name_envt (env : ((tag * (string * int) list) list)) =
   Printf.printf "[%s]\n" (String.concat "; " entries) *)
 
 let size_index = 1
-
 let meta_data_index = 0
-
 let heap_bottom = RegOffset (0, RSP)
-
 let const_true = HexConst 0xFFFFFFFFFFFFFFFFL
-
 let const_false = HexConst 0x7FFFFFFFFFFFFFFFL
 
-let bool_mask = HexConst 0x8000000000000000L
+let bool_mask         = HexConst 0x8000000000000000L
+let bool_tag          = 0x000000000000000FL
+let bool_tag_mask     = 0x000000000000000FL
+let num_tag           = 0x0000000000000000L
+let num_tag_mask      = 0x0000000000000001L
+let heap_tag          = 0x0000000000000005L
+let closure_tag_mask  = 0x0000000000000007L
+let char_tag          = 0x0000000000000007L
+let char_tag_mask     = 0x000000000000000FL
+let nil_tag           = 0x0000000000000001L
+let nil_tag_mask      = 0x000000000000000FL
+let heap_tag_mask     = 0x0000000000000007L
+let tuple_md          = 0x0000000000000002L
+let string_md         = 0x0000000000000004L
+let dict_md           = 0x0000000000000006L
+let dict_md_mask      = 0x0000000000000007L
+let closure_md        = 0x000000000000000CL
 
-let bool_tag = 0x000000000000000FL
-
-let bool_tag_mask = 0x000000000000000FL
-
-let num_tag = 0x0000000000000000L
-
-let num_tag_mask = 0x0000000000000001L
-
-let heap_tag = 0x0000000000000005L
-
-let closure_tag_mask = 0x0000000000000007L
-
-let char_tag = 0x0000000000000007L
-
-let char_tag_mask = 0x000000000000000FL
-
-let nil_tag = 0x0000000000000001L
-
-let nil_tag_mask = 0x000000000000000FL
-
-let heap_tag_mask = 0x0000000000000007L
-
-let tuple_md = 0x0000000000000002L
-
-let string_md = 0x0000000000000004L
-
-let dict_md = 0x0000000000000006L
-
-let dict_md_mask = 0x0000000000000007L
-
-let closure_md = 0x000000000000000CL
-
-let err_COMP_NOT_NUM = 1L
-
-let err_ARITH_NOT_NUM = 2L
-
-let err_LOGIC_NOT_BOOL = 3L
-
-let err_IF_NOT_BOOL = 4L
-
-let err_OVERFLOW = 5L
-
-let err_GET_NOT_TUPLE = 6L
-
-let err_GET_LOW_INDEX = 7L
-
-let err_GET_HIGH_INDEX = 8L
-
-let err_NIL_DEREF = 9L
-
-let err_OUT_OF_MEMORY = 10L
-
-let err_SET_NOT_TUPLE = 11L
-
-let err_SET_LOW_INDEX = 12L
-
-let err_SET_HIGH_INDEX = 13L
-
-let err_CALL_NOT_CLOSURE = 14L
-
-let err_CALL_ARITY = 15L
-
-let err_INDEX_NOT_NUM = 16L
-
-let err_UNPACK_TUPLE = 17L
-
-let err_STR_NOT_CHAR = 18L
-
-let err_KEY_NOT_STR = 19L
-
-let err_FIND_NOT_DICT = 20L
-
-(* TODO: ADD new error values *)
+let err_COMP_NOT_NUM      = 1L
+let err_ARITH_NOT_NUM     = 2L
+let err_LOGIC_NOT_BOOL    = 3L
+let err_IF_NOT_BOOL       = 4L
+let err_OVERFLOW          = 5L
+let err_GET_NOT_TUPLE     = 6L
+let err_GET_LOW_INDEX     = 7L
+let err_GET_HIGH_INDEX    = 8L
+let err_NIL_DEREF         = 9L
+let err_OUT_OF_MEMORY     = 10L
+let err_SET_NOT_TUPLE     = 11L
+let err_SET_LOW_INDEX     = 12L
+let err_SET_HIGH_INDEX    = 13L
+let err_CALL_NOT_CLOSURE  = 14L
+let err_CALL_ARITY        = 15L
+let err_INDEX_NOT_NUM     = 16L
+let err_UNPACK_TUPLE      = 17L
+let err_STR_NOT_CHAR      = 18L
+let err_KEY_NOT_STR       = 19L
+let err_KEY_MISSING       = 20L
+let err_STR_TO_INT        = 21L
+let err_FIND_NOT_DICT     = 22L
 
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
 
@@ -185,6 +146,10 @@ let err_str_not_char = "?err_str_not_char"
 
 let err_key_not_str = "?err_str_not_key"
 
+let err_key_missing = "?err_key_missing"
+
+let err_str_to_int = "?err_str_to_int"
+
 let err_find_not_dict = "?err_find_not_dict"
 
 let heap_end_label = "?HEAP_END"
@@ -204,8 +169,12 @@ let prim_bindings =
     ("sub1", (dummy_span, Some 1)) ]
 ;;
 
-let native_fun_bindings = [("input", (dummy_span, Some 0)); ("equal", (dummy_span, Some 2))]
-(* TODO: ; ("tostring", (dummy_span, Some 1))*)
+let native_fun_bindings =
+  [ ("input", (dummy_span, Some 0));
+    ("equal", (dummy_span, Some 2));
+    ("tostring", (dummy_span, Some 1));
+    ("toint", (dummy_span, Some 1)); ]
+;;
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
 
@@ -2208,7 +2177,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | CDict (key_values, _) ->
             ( List.fold_right
                 (fun (key, value) flattened_list -> key :: value :: flattened_list)
-                 key_values [],
+                key_values [],
               dict_md )
         | _ -> raise (InternalCompilerError "impossible")
       in

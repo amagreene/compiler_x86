@@ -97,6 +97,13 @@ remove(mydict, "key1")
 - accessing the key in a dictionary which doesn't exist
 - calling tostring on something that isn't an int
 
+| Error Code    | Error Name        | Message                                           | Example       |
+| ------------- | ----------------- | ------------------------------------------------  | ------------- |
+| 18            | err_str_not_char  |                                                   |
+| 19            | err_key_not_str   | dictionary keys must be strings, got key <item>   |
+| 20            | err_key_missing   | key missing in dictionary, got key <string>       |
+| 21            | err_str_to_int    | cannot create an integer of string <string>       |
+| 22            | err_find_not_dict | cannot use keys to access non-dictionary <item>   | true["key"]   |
 
 # Nice to have things
 tostring(tuple)

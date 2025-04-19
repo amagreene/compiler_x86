@@ -68,6 +68,9 @@ const uint64_t ERR_INDEX_NOT_NUM    = 16;
 const uint64_t ERR_UNPACK_TUPLE     = 17;
 const uint64_t ERR_STR_NOT_CHAR     = 18;
 const uint64_t ERR_KEY_NOT_STR      = 19;
+const uint64_t ERR_KEY_MISSING      = 20;
+const uint64_t ERR_STR_TO_INT       = 21;
+const uint64_t ERR_FIND_NOT_DICT    = 22;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -409,11 +412,20 @@ void error(uint64_t code, SNAKEVAL val) {
   case ERR_UNPACK_TUPLE: 
     fprintf(stderr, "Error: number of values to unpack does not match size of tuple: "); printHelp(stderr, val);
     break;
-  case ERR_STR_NOT_CHAR: 
+  case ERR_STR_NOT_CHAR: // when interpolating ids into string
     fprintf(stderr, "Error: string must be made of characters. Got invalid character with value: "); printHelp(stderr, val);
     break;
-  case ERR_KEY_NOT_STR: 
-    fprintf(stderr, "Error: dictionary keys must be strings. Got key of value: "); printHelp(stderr, val);
+  case ERR_KEY_NOT_STR:
+    fprintf(stderr, "Error: dictionary keys must be strings, got key "); printHelp(stderr, val);
+    break;
+  case ERR_KEY_MISSING:
+    fprintf(stderr, "Error: key missing in dictionary, got key "); printHelp(stderr, val);
+    break;
+  case ERR_STR_TO_INT:
+    fprintf(stderr, "Error: cannot create an integer of string "); printHelp(stderr, val);
+    break;
+  case ERR_FIND_NOT_DICT:
+    fprintf(stderr, "Error: cannot use keys to access non-dictionary "); printHelp(stderr, val);
     break;
   default:
     fprintf(stderr, "Error: Unknown error code: %llu, val: ", code); printHelp(stderr, val);
