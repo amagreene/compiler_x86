@@ -1985,14 +1985,16 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           in
           is_heap_item @ is_string
       | Length ->
+          ILineComment "checking if heap_item before getting length" ::
           compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
           @ [ IMov (Reg scratch_reg, const_true);
               ICmp (Reg RAX, Reg scratch_reg);
               IMov (Reg RSI, e_reg);
               IJne (Label err_not_heap_item);
+              ILineComment "getting length of item";
               IMov (Reg scratch_reg, e_reg);
-              IMov (Reg scratch_reg, RegOffset (size_index, scratch_reg));
-              IMov (Reg RAX, Reg scratch_reg) ]
+              ISub (Reg scratch_reg, HexConst heap_tag);
+              IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, scratch_reg))); ]
       | Print ->
           [ILineComment "preparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->

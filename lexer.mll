@@ -90,7 +90,7 @@ rule token = parse
   | "rec" { REC }
   | "shadow" { SHADOW }
   | ident as x { if x = "_" then UNDERSCORE else ID x }
-  | string_content as s { Printf.printf "%s" s; STRINGCONTENT s}
+  | string_content as s { STRINGCONTENT s}
   | eof { EOF }
   | _ as c { failwith (sprintf "Unrecognized character: %c" c) }
 
