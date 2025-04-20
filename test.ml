@@ -585,7 +585,8 @@ let suite_string =
                     EId ("x", dummy_span) ],
                   dummy_span ),
               dummy_span ) ); *)
-         (* t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" "" "privet hi hola"; *)
+         t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
+           "privet hi hola ciao";
          t "print_basic" "~hi~" "" "hi";
          (* t "length_str" "length(~hi~)" "" "2"; *)
 

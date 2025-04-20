@@ -2280,9 +2280,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                     (* R8 --> stores index of heap *)
                     ILineComment "before a loop to move substring into non-substring";
                     IMov (Reg R10, RegOffset (size_index, scratch_reg));
-                    IShr (Reg R10, Const 1L);
                     (* add the length of the substring to the length of the total string*)
                     IAdd (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Reg R10);
+                    ISub (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const 2L);
+                    IShr (Reg R10, Const 1L);
                     IAdd (Reg R10, Const 2L);
                     IMov (Reg R9, Const 2L);
                     ILineComment "starting loop";
