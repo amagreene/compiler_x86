@@ -340,8 +340,6 @@ char* heap_item_tostring(SNAKEVAL *addr) {
 Create C-string representation of a SNAKEVAL 
 */
 char* toCString(SNAKEVAL val) {  
-  printf("HELLO MAYA");
-
   char string[1024];
   string[0] = '\0';
 
@@ -391,9 +389,8 @@ string contents itself (made of tagged SNAKE characters).
 */
 SNAKEVAL toSnakeString(SNAKEVAL val) {  
   char* raw_string = toCString(val);
-
   int length = strlen(raw_string);
-  SNAKEVAL* snake_string = malloc(2 * sizeof(SNAKEVAL) + length);
+  SNAKEVAL* snake_string = malloc(2 * sizeof(SNAKEVAL) + length * sizeof(SNAKEVAL));
   if (!snake_string) { perror("Not enough space for malloc!"); exit(1); }
 
   snake_string[0] = STRING_MD;

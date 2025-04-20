@@ -603,14 +603,14 @@ let suite_string =
          t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
          t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false"; *)
          (* toString *)
-         (* t "tostring_int" "toString(4)" "" "~4~";
+         t "tostring_int" "toString(4)" "" "~4~";
          t "tostring_true" "toString(true)" "" "~true~";
-         t "tostring_false" "toString(false)" "" "~false~"; *)
+         t "tostring_false" "toString(false)" "" "~false~";
          t "tostring_nil" "toString(nil)" "" "~nil~";
-         (* t "tostring_tup0" "toString(())" "" "~()~";
+          t "tostring_tup0" "toString(())" "" "~()~";
          t "tostring_tup1" "toString((1,))" "" "~(1,)~";
          t "tostring_tup2" "toString((1, 2))" "" "~(1, 2)~";
-         t "tostring_string" "toString(~hello~)" "" "~hello~"  *)
+         t "tostring_string" "toString(~hello~)" "" "~hello~"  
          ]
 ;;
 
@@ -971,7 +971,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_tuple
+           suite_string;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
