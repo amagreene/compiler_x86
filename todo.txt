@@ -1,5 +1,4 @@
 TODO: 
-   13. Implement Length 
    17. Implement StringConcat 
    18. Implement GetKeys
    19. Make garbage collection work with new tag values for stuff 
@@ -36,4 +35,6 @@ Finished:
                 a. probably should define those values as constant values 
         5. Change CApp to correspond with new block structure
         22. Make CString work with format strings 
+        13. Implement Length 
+
 

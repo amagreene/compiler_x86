@@ -585,12 +585,9 @@ let suite_string =
                     EId ("x", dummy_span) ],
                   dummy_span ),
               dummy_span ) ); *)
-
          t "length_str" "length(~hi~)" "" "2";
-        t "length_empty" "length(~~)" "" "0";
-        t "length_w_var" "let y = ~hola~ in let x = ~hi <y>~ in length(~privet <x> ciao~)" "" "19";
-
-
+         t "length_empty" "length(~~)" "" "0";
+         t "length_w_var" "let y = ~hola~ in let x = ~hi <y>~ in length(~privet <x> ciao~)" "" "19";
          (* I THOUGHT WE WERE ONLY DOING TOSTRING ON INTS *)
          (* t "tostring_int" "toString(4)" "" "4";
          t "tostring_true" "toString(true)" "" "true";
@@ -601,24 +598,33 @@ let suite_string =
          t "tostring_tup2" "toString((1, 2))" "" "(1, 2)";
 
          t "tostring_string" "toString(~hello~)" "" "~hello~"; *)
-
-
          t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
-         "privet hi hola ciao";
-       t "print_basic" "~hi~" "" "hi";
+           "privet hi hola ciao";
+         t "print_basic" "~hi~" "" "hi";
          t "print_num" "~123409~" "" "123409";
          t "print_Var_basic" "let x = ~hi~ in ~<x>~" "" "hi";
          t "print_var_more_complex" "let x = ~hi~ in ~privet <x> ciao~" "" "privet hi ciao";
          t "print_var_complex" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
            "privet hi hola ciao";
-         t "print_long" "~hi my name is maya and i like pie~" "" "hi my name is maya and i like pie"
-        ]
+         t "print_long" "~hi my name is maya and i like pie~" "" "hi my name is maya and i like pie";
+         t "equal_str_true" "equal(~hi~, ~hi~)" "" "true";
+         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false";
+         t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
+         t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false" ]
 ;;
 
 let suite_dict =
   "suite_dict"
   >::: [ t "print_dict_empty" "{}" "" "{}";
-         t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}" ]
+         t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}";
+         t "lenth_dict_basic" "let x = {~hi~: 3, ~hello~: 4} in length(x)" "" "2";
+         t "print_dict_w_var" "let y = ~hi~ in let x = {~<y>~: 3, ~hello~: 4} in x" ""
+           "{hi: 3, hello: 4}";
+         t "get_val" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~]" "" "3";
+         terr "err_key_missing" "let x = {~hi~: 3, ~hello~: 4} in x[~bye~]" ""
+           "key missing in dictionary, got key: bye";
+         terr "err_key_invalid" "let x = {~hi~: 3, ~hello~: 4} in x[123]" ""
+           "index for accessing a dictionary value not a string. Got: 123" ]
 ;;
 
 let suite_prim1 =
@@ -958,7 +964,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_string
+           suite_dict
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

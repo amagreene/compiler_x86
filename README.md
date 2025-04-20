@@ -97,13 +97,16 @@ remove(mydict, "key1")
 - accessing the key in a dictionary which doesn't exist
 - calling tostring on something that isn't an int
 
-| Error Code    | Error Name        | Message                                           | Example       |
-| ------------- | ----------------- | ------------------------------------------------  | ------------- |
-| 18            | err_str_not_char  |                                                   |
-| 19            | err_key_not_str   | dictionary keys must be strings, got key <item>   |
-| 20            | err_key_missing   | key missing in dictionary, got key <string>       |
-| 21            | err_str_to_int    | cannot create an integer of string <string>       |
-| 22            | err_find_not_dict | cannot use keys to access non-dictionary <item>   | true["key"]   |
+| Error Code    | Error Name           | Message                                           | Example       |
+| ------------- | -------------------- | ------------------------------------------------  | ------------- |
+| 18            | err_str_not_char     |                                                   |
+| 19            | err_key_not_str      | dictionary keys must be strings, got key <item>   |
+| 20            | err_key_missing      | key missing in dictionary, got key <string>       |
+| 21            | err_str_to_int       | cannot create an integer of string <string>       |
+| 22            | err_find_not_dict    | cannot use keys to access non-dictionary <item>   | true["key"]     |
+| 23            | err_not_heap_item    | expected element was not a dict, tuple, or str    | 
+| 24            | err_sub_format_str   | cannot have format strings inside format strings  |
+| 25            | err_dict_get_not_str | index when getting item from a dict must be a str | {"hello": 1}[0] |
 
 # Nice to have things
 tostring(tuple)

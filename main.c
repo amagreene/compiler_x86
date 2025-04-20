@@ -19,6 +19,7 @@ extern SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) asm("?equal");
 extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* first_frame, uint64_t* stack_top) asm("?try_gc");
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
+extern SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) asm("?getItem");
 
 // STACK TAGS
 const uint64_t NUM_TAG          = 0x0000000000000000;
@@ -75,6 +76,7 @@ const uint64_t ERR_STR_TO_INT       = 21;
 const uint64_t ERR_FIND_NOT_DICT    = 22;
 const uint64_t ERR_NOT_HEAP_ITEM    = 23;
 const uint64_t ERR_SUB_FORMAT_STR   = 24;
+const uint64_t ERR_DICT_GET_NOT_STR = 25;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -92,6 +94,65 @@ uint64_t* FROM_E;
 uint64_t* TO_S;
 uint64_t* TO_E;
 
+
+// Returns the index (not as a snakevalue). Calls on error if invalid index
+int get_index_int(SNAKEVAL index, SNAKEVAL length) {
+  if ((index & NUM_TAG_MASK) != NUM_TAG) {
+    error(ERR_INDEX_NOT_NUM, index);
+  }
+  int new_index = (index >> 1);
+  int new_length = (length >> 1);
+  if (new_index < 0) {
+    error(ERR_GET_LOW_INDEX, index);
+  }
+  else if (new_index >= new_length) {
+    error(ERR_GET_HIGH_INDEX, index);
+  }
+  else {
+    return new_index + 2;
+  }
+}
+
+SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
+
+  if (heap_item == NIL) {
+    error(ERR_NIL_DEREF, heap_item);
+  }
+
+  if ((heap_item & HEAP_TAG_MASK) != HEAP_TAG) {
+    error(ERR_GET_NOT_TUPLE, heap_item);
+  }
+
+  SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
+  if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
+    int new_index = get_index_int(index, addr[1]);
+    return addr[new_index];
+  }
+  else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
+    int new_index = get_index_int(index, addr[1]);
+    return addr[new_index];
+    // TODO: change this so that it calls tostring (makes the character into a string)
+  }
+  else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
+    if ((index & HEAP_TAG_MASK) != HEAP_TAG) {
+      error(ERR_DICT_GET_NOT_STR, index);
+    }
+    SNAKEVAL* index_addr = (SNAKEVAL*)(index - HEAP_TAG);
+    if ((index_addr[0] & STRING_MD_MASK) != STRING_MD) {
+      error(ERR_DICT_GET_NOT_STR, index);
+    }
+    int len = (int)addr[1];
+    for (int i = 2; i < len; i = i + 2) {
+      if (equal(index, addr[i]) == BOOL_TRUE) {
+        return addr[i + 1];
+      }
+    }
+    error(ERR_KEY_MISSING, index);
+  }
+  else {
+    error(ERR_GET_NOT_TUPLE, heap_item);
+  }
+}
 
 
 typedef struct equal_cache {
@@ -194,7 +255,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
     sprintf(string, "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
   }
   else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
-    int len = (int)addr[1]/2;
+    int len = (int)addr[1];
     sprintf(string, "{");
 
     for (int i = 2; i <= len + 1; i = i + 2) {
@@ -446,7 +507,7 @@ void error(uint64_t code, SNAKEVAL val) {
     fprintf(stderr, "Error: dictionary keys must be strings, got key "); printHelp(stderr, val);
     break;
   case ERR_KEY_MISSING:
-    fprintf(stderr, "Error: key missing in dictionary, got key "); printHelp(stderr, val);
+    fprintf(stderr, "Error: key missing in dictionary, got key: "); printHelp(stderr, val);
     break;
   case ERR_STR_TO_INT:
     fprintf(stderr, "Error: cannot create an integer of string "); printHelp(stderr, val);
@@ -459,6 +520,9 @@ void error(uint64_t code, SNAKEVAL val) {
     break;
   case ERR_SUB_FORMAT_STR:
     fprintf(stderr, "Error: a format string cannot contain a format string. Got: "); printHelp(stderr, val);
+    break;
+  case ERR_DICT_GET_NOT_STR:
+    fprintf(stderr, "Error: index for accessing a dictionary value not a string. Got: "); printHelp(stderr, val);
     break;
   default:
     fprintf(stderr, "Error: Unknown error code: %llu, val: ", code); printHelp(stderr, val);

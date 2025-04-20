@@ -118,6 +118,8 @@ let err_NOT_HEAP_ITEM = 23L
 
 let err_SUB_FORMAT_STR = 24L
 
+let err_DICT_GET_NOT_STR = 25L
+
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
 
 let first_six_args_registers = [RDI; RSI; RDX; RCX; R8; R9]
@@ -179,6 +181,8 @@ let err_find_not_dict = "?err_find_not_dict"
 let err_not_heap_item = "?err_not_heap_item"
 
 let err_sub_format_str = "?err_sub_format_str"
+
+let err_dict_get_not_Str = "?err_dict_get_not_str"
 
 let heap_end_label = "?HEAP_END"
 
@@ -1985,8 +1989,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           in
           is_heap_item @ is_string
       | Length ->
-          ILineComment "checking if heap_item before getting length" ::
-          compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
+          ILineComment "checking if heap_item before getting length"
+          :: compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
           @ [ IMov (Reg scratch_reg, const_true);
               ICmp (Reg RAX, Reg scratch_reg);
               IMov (Reg RSI, e_reg);
@@ -1994,7 +1998,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               ILineComment "getting length of item";
               IMov (Reg scratch_reg, e_reg);
               ISub (Reg scratch_reg, HexConst heap_tag);
-              IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, scratch_reg))); ]
+              IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, scratch_reg))) ]
       | Print ->
           [ILineComment "preparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->
@@ -2209,18 +2213,19 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
   (* NEW INVARIANT, WHEN COMPILING THESE TYPES, THE NEXT AVAILABLE HEAP INDEX WILL BE STORED IN R8 *)
   | CString (_, tag) | CTuple (_, tag) | CDict (_, tag) ->
-      let items, meta_data =
+      let all_items, key_items, meta_data =
         match e with
-        | CString (items, _) -> (items, string_md)
-        | CTuple (items, _) -> (items, tuple_md)
+        | CString (items, _) -> (items, items, string_md)
+        | CTuple (items, _) -> (items, items, tuple_md)
         | CDict (key_values, _) ->
             ( List.fold_right
                 (fun (key, value) flattened_list -> key :: value :: flattened_list)
                 key_values [],
+              List.map (fun (key, _) -> key) key_values,
               dict_md )
         | _ -> raise (InternalCompilerError "impossible")
       in
-      let og_heap_thing_size = List.length items in
+      let og_heap_thing_size = List.length key_items in
       let mov_r15_val = og_heap_thing_size + 2 in
       let padding =
         if og_heap_thing_size mod 2 = 0 then
@@ -2327,7 +2332,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                 @ [ IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
                     IMov (Sized (QWORD_PTR, RegOffsetReg (heap_reg, R8, word_size, 0)), Reg R11);
                     IAdd (Reg R8, Const 1L) ] )
-          [] items
+          [] all_items
       in
       (* FIXME: reserve (Int64.of_int total_moving) t_tag *)
       let garbage_collection = [] in
@@ -2354,10 +2359,14 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IAdd (Reg heap_reg, Reg scratch_reg) ]
       in
       garbage_collection @ checking_out_of_mem @ header_instr @ create_list_instr @ postlude
-  | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
+  | CGetItem (tuple, index, _) ->
+      let compiled_tuple = compile_imm tuple current_env in
+      let compiled_index = compile_imm index current_env in
+      let arguments = [compiled_tuple; compiled_index] in
+      native_call (Label "?getItem") arguments
+  | CSetItem (tuple, index, _, tag) ->
       let i_too_small_label, i_too_big_label, expected_tuple_label =
         match e with
-        | CGetItem _ -> (err_get_low_index, err_get_high_index, err_get_not_tuple)
         | CSetItem _ -> (err_set_low_index, err_set_high_index, err_set_not_tuple)
         | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
       in
@@ -2404,15 +2413,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let tuple_access_instr =
         match e with
-        | CGetItem _ ->
-            [ ILineComment "accessing tuple at index";
-              IMov (Reg RAX, compile_tuple);
-              ISub (Reg RAX, HexConst heap_tag);
-              IMov (Reg R11, compile_index);
-              IShr (Reg R11, Const 1L);
-              (* add one because of the meta data block *)
-              IAdd (Reg R11, Const 1L);
-              IMov (Reg RAX, Sized (QWORD_PTR, RegOffsetReg (RAX, R11, word_size, word_size))) ]
         | CSetItem (_, _, new_val, _) ->
             let compile_new_val = compile_imm new_val current_env in
             [ ILineComment "mutating tuple at index";
@@ -2530,6 +2530,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
      extern ?print_stack\n\
      extern ?equal\n\
      extern ?toString\n\
+     extern ?getItem\n\
      extern ?try_gc\n\
      extern ?naive_print_heap\n\
      extern ?HEAP\n\
