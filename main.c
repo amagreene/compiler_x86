@@ -12,6 +12,7 @@ extern void error(uint64_t code, SNAKEVAL val) asm("?error");
 extern SNAKEVAL set_stack_bottom(uint64_t* stack_bottom) asm("?set_stack_bottom");
 extern SNAKEVAL print(SNAKEVAL val) asm("?print");
 extern SNAKEVAL toString(SNAKEVAL val) asm("?toString");
+extern char* toCString(SNAKEVAL val);
 extern SNAKEVAL input() asm("?input");
 extern SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) asm("?print_stack");
 extern SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) asm("?equal");
@@ -170,7 +171,7 @@ uint64_t tupleCounter = 0;
 char* heap_item_tostring(SNAKEVAL *addr) {
   char string[1024];
   string[0] = '\0';
-  printf("QUACK\n");
+  // printf("QUACK\n");
 
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
     // Check whether we've visited this tuple already
@@ -182,7 +183,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
       sprintf(string, "(");
       for (int i = 2; i <= len + 1; i++) {
         if (i > 2) strcat(string, ", ");
-        strcat(string, toString(addr[i]));
+        strcat(string, toCString(addr[i]));
       }
       if (len == 1) strcat(string, ",");
       strcat(string, ")");
@@ -198,20 +199,19 @@ char* heap_item_tostring(SNAKEVAL *addr) {
 
     for (int i = 2; i <= len + 1; i = i + 2) {
       if (i > 2) strcat(string, ", ");
-      strcat(string, toString(addr[i]));
+      strcat(string, toCString(addr[i]));
       strcat(string, ": ");
-      strcat(string, toString(addr[i + 1]));
+      strcat(string, toCString(addr[i + 1]));
     }
     if (len == 1) strcat(string, ",");
 
     strcat(string, "}");
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
-    printf("FOUND MOOOOO");
+    // printf("FOUND MOOOOO");
     int len = (int)addr[1]/2;
     for (int i = 2; i < len + 2; i++) {
-      char c = addr[i] >> 4; 
-      strncat(string, c, 1);
+      strcat(string, toCString(addr[i]));
     }
   }
   else {
@@ -276,7 +276,7 @@ string contents itself (made of tagged SNAKE characters).
 */
 SNAKEVAL toString(SNAKEVAL val) {  
   char* raw_string = toCString(val);
-  printf("QUACK %s\n", raw_string);
+  // printf("QUACK %s\n", raw_string);
 
   int length = strlen(raw_string);
   SNAKEVAL* snake_string = malloc(2 * sizeof(SNAKEVAL) + length);
@@ -285,12 +285,14 @@ SNAKEVAL toString(SNAKEVAL val) {
   snake_string[0] = STRING_MD;
   snake_string[1] = length * 2;
   for (int i = 0; i < length; i++) {
-    // printf("%c\n", raw_string[i]);
-    snake_string[i + 2] = (raw_string[i] << 4) + CHAR_TAG;
+    printf("%c\n", raw_string[i]);
+    snake_string[i + 2] = (raw_string[i] << 4) | CHAR_TAG;
   }
   free(raw_string);
+  uint64_t actual_string = (uint64_t)snake_string | HEAP_TAG;
+  return print((SNAKEVAL)actual_string);
   // TODO: need to tag this as a heap item (correctly)
-  return ((uint64_t)snake_string << 3) + HEAP_TAG;
+  // return ((uint64_t)snake_string) || HEAP_TAG;
 }
 
 

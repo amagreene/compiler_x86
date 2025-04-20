@@ -590,6 +590,7 @@ let suite_string =
          t "print_basic" "~hi~" "" "hi";
          (* t "length_str" "length(~hi~)" "" "2"; *)
 
+         (* I THOUGHT WE WERE ONLY DOING TOSTRING ON INTS *)
          t "tostring_int" "toString(4)" "" "4";
          t "tostring_true" "toString(true)" "" "true";
          t "tostring_false" "toString(false)" "" "false";

@@ -1,8 +1,5 @@
 TODO: 
-   12. Make CGetItem work for dictionaries and string
-   22. Make CString work with format strings 
    13. Implement Length 
-   14. Implement CSetItem for dictionary 
    17. Implement StringConcat 
    18. Implement GetKeys
    19. Make garbage collection work with new tag values for stuff 
@@ -38,3 +35,5 @@ Finished:
         2. Change CTuple/CLambda to have the first block be the "Type of thing it is"
                 a. probably should define those values as constant values 
         5. Change CApp to correspond with new block structure
+        22. Make CString work with format strings 
+
