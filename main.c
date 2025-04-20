@@ -73,7 +73,7 @@ const uint64_t ERR_KEY_MISSING      = 20;
 const uint64_t ERR_STR_TO_INT       = 21;
 const uint64_t ERR_FIND_NOT_DICT    = 22;
 const uint64_t ERR_NOT_HEAP_ITEM    = 23;
-
+const uint64_t ERR_SUB_FORMAT_STR   = 24;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -454,6 +454,9 @@ void error(uint64_t code, SNAKEVAL val) {
     break;
   case ERR_NOT_HEAP_ITEM:
     fprintf(stderr, "Error: expected a heap item (list, string, dict). Got: "); printHelp(stderr, val);
+    break;
+  case ERR_SUB_FORMAT_STR:
+    fprintf(stderr, "Error: a format string cannot contain a format string. Got: "); printHelp(stderr, val);
     break;
   default:
     fprintf(stderr, "Error: Unknown error code: %llu, val: ", code); printHelp(stderr, val);

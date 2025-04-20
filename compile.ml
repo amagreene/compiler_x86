@@ -27,53 +27,96 @@ let print_env env =
 ;;
 
 let size_index = 1
+
 let meta_data_index = 0
+
 let heap_bottom = RegOffset (0, RSP)
+
 let const_true = HexConst 0xFFFFFFFFFFFFFFFFL
+
 let const_false = HexConst 0x7FFFFFFFFFFFFFFFL
 
-let bool_mask         = HexConst 0x8000000000000000L
-let bool_tag          = 0x000000000000000FL
-let bool_tag_mask     = 0x000000000000000FL
-let num_tag           = 0x0000000000000000L
-let num_tag_mask      = 0x0000000000000001L
-let heap_tag          = 0x0000000000000005L
-let closure_tag_mask  = 0x0000000000000007L
-let char_tag          = 0x0000000000000007L
-let char_tag_mask     = 0x000000000000000FL
-let nil_tag           = 0x0000000000000001L
-let nil_tag_mask      = 0x000000000000000FL
-let heap_tag_mask     = 0x0000000000000007L
-let tuple_md          = 0x0000000000000002L
-let string_md         = 0x0000000000000004L
-let dict_md           = 0x0000000000000006L
-let dict_md_mask      = 0x0000000000000007L
-let closure_md        = 0x000000000000000CL
+let bool_mask = HexConst 0x8000000000000000L
 
-let err_COMP_NOT_NUM      = 1L
-let err_ARITH_NOT_NUM     = 2L
-let err_LOGIC_NOT_BOOL    = 3L
-let err_IF_NOT_BOOL       = 4L
-let err_OVERFLOW          = 5L
-let err_GET_NOT_TUPLE     = 6L
-let err_GET_LOW_INDEX     = 7L
-let err_GET_HIGH_INDEX    = 8L
-let err_NIL_DEREF         = 9L
-let err_OUT_OF_MEMORY     = 10L
-let err_SET_NOT_TUPLE     = 11L
-let err_SET_LOW_INDEX     = 12L
-let err_SET_HIGH_INDEX    = 13L
-let err_CALL_NOT_CLOSURE  = 14L
-let err_CALL_ARITY        = 15L
-let err_INDEX_NOT_NUM     = 16L
-let err_UNPACK_TUPLE      = 17L
-let err_STR_NOT_CHAR      = 18L
-let err_KEY_NOT_STR       = 19L
-let err_KEY_MISSING       = 20L
-let err_STR_TO_INT        = 21L
-let err_FIND_NOT_DICT     = 22L
+let bool_tag = 0x000000000000000FL
 
-let err_NOT_HEAP_ITEM      = 23L
+let bool_tag_mask = 0x000000000000000FL
+
+let num_tag = 0x0000000000000000L
+
+let num_tag_mask = 0x0000000000000001L
+
+let heap_tag = 0x0000000000000005L
+
+let closure_tag_mask = 0x0000000000000007L
+
+let char_tag = 0x0000000000000007L
+
+let char_tag_mask = 0x000000000000000FL
+
+let nil_tag = 0x0000000000000001L
+
+let nil_tag_mask = 0x000000000000000FL
+
+let heap_tag_mask = 0x0000000000000007L
+
+let tuple_md = 0x0000000000000002L
+
+let string_md = 0x0000000000000004L
+
+let dict_md = 0x0000000000000006L
+
+let dict_md_mask = 0x0000000000000007L
+
+let closure_md = 0x000000000000000CL
+
+let err_COMP_NOT_NUM = 1L
+
+let err_ARITH_NOT_NUM = 2L
+
+let err_LOGIC_NOT_BOOL = 3L
+
+let err_IF_NOT_BOOL = 4L
+
+let err_OVERFLOW = 5L
+
+let err_GET_NOT_TUPLE = 6L
+
+let err_GET_LOW_INDEX = 7L
+
+let err_GET_HIGH_INDEX = 8L
+
+let err_NIL_DEREF = 9L
+
+let err_OUT_OF_MEMORY = 10L
+
+let err_SET_NOT_TUPLE = 11L
+
+let err_SET_LOW_INDEX = 12L
+
+let err_SET_HIGH_INDEX = 13L
+
+let err_CALL_NOT_CLOSURE = 14L
+
+let err_CALL_ARITY = 15L
+
+let err_INDEX_NOT_NUM = 16L
+
+let err_UNPACK_TUPLE = 17L
+
+let err_STR_NOT_CHAR = 18L
+
+let err_KEY_NOT_STR = 19L
+
+let err_KEY_MISSING = 20L
+
+let err_STR_TO_INT = 21L
+
+let err_FIND_NOT_DICT = 22L
+
+let err_NOT_HEAP_ITEM = 23L
+
+let err_SUB_FORMAT_STR = 24L
 
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
 
@@ -134,6 +177,8 @@ let err_str_to_int = "?err_str_to_int"
 let err_find_not_dict = "?err_find_not_dict"
 
 let err_not_heap_item = "?err_not_heap_item"
+
+let err_sub_format_str = "?err_sub_format_str"
 
 let heap_end_label = "?HEAP_END"
 
@@ -1939,16 +1984,15 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               ILabel end_label ]
           in
           is_heap_item @ is_string
-      | Length -> 
-          compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail @
-          [ IMov (Reg scratch_reg, const_true);
-            ICmp (Reg RAX, Reg scratch_reg);
-            IMov (Reg RSI, e_reg);
-            IJne (Label err_not_heap_item);
-            IMov (Reg scratch_reg, e_reg);
-            IMov (Reg scratch_reg, (RegOffset (size_index, scratch_reg)));
-            IMov (Reg RAX, Reg scratch_reg);
-          ]
+      | Length ->
+          compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
+          @ [ IMov (Reg scratch_reg, const_true);
+              ICmp (Reg RAX, Reg scratch_reg);
+              IMov (Reg RSI, e_reg);
+              IJne (Label err_not_heap_item);
+              IMov (Reg scratch_reg, e_reg);
+              IMov (Reg scratch_reg, RegOffset (size_index, scratch_reg));
+              IMov (Reg RAX, Reg scratch_reg) ]
       | Print ->
           [ILineComment "preparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->
@@ -2161,6 +2205,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         (InternalCompilerError
            (sprintf "CApp must either be Native or Snake but got %s" (string_of_cexpr e)) )
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
+  (* NEW INVARIANT, WHEN COMPILING THESE TYPES, THE NEXT AVAILABLE HEAP INDEX WILL BE STORED IN R8 *)
   | CString (_, tag) | CTuple (_, tag) | CDict (_, tag) ->
       let items, meta_data =
         match e with
@@ -2184,54 +2229,102 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let total_moving = (mov_r15_val + padding) * word_size in
       (* store size as a SNAKE_VAL *)
       let list_size = Int64.of_int (2 * og_heap_thing_size) in
-      let meta_data_header =
-        [IMov (Sized (QWORD_PTR, RegOffset (meta_data_index, heap_reg)), Const meta_data)]
+      let header_instr =
+        [ IMov (Sized (QWORD_PTR, RegOffset (meta_data_index, heap_reg)), Const meta_data);
+          IMov (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const list_size);
+          IMov (Reg R8, Const 2L) ]
       in
-      let size_header =
-        [IMov (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Const list_size)]
-      in
-      let create_list_instr, _ =
+      let create_list_instr =
         List.fold_left
-          (fun (current_instr, index) list_val ->
+          (fun current_instr list_val ->
             let compiled_val = compile_imm list_val current_env in
-            let error_check_val =
-              match e with
-              | CString _ ->
-                  let list_elem_tag = get_imm_tag list_val in
-                  let end_label = sprintf "str_content_valid_%d" list_elem_tag in
-                  let isChar =
-                    compile_cexpr
-                      (CPrim1 (IsChar, list_val, tag))
-                      overall_env current_env num_args is_tail
-                  in
-                  let check_char_result =
-                    [ IMov (Reg scratch_reg, const_true);
-                      IMov (Reg RSI, compiled_val);
-                      ICmp (Reg RAX, Reg scratch_reg);
-                      IJe (Label end_label) ]
-                  in
-                  let isStr =
-                    compile_cexpr
-                      (CPrim1 (IsString, list_val, tag))
-                      overall_env current_env num_args is_tail
-                  in
-                  let check_str_result =
-                    [ IMov (Reg scratch_reg, const_false);
-                      IMov (Reg RSI, compiled_val);
-                      ICmp (Reg RAX, Reg scratch_reg);
-                      IJe (Label err_str_not_char);
-                      ILabel end_label ]
-                  in
-                  isChar @ check_char_result @ isStr @ check_str_result
-              | _ -> []
-            in
-            let new_mov_instr =
-              error_check_val
-              @ [ IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
-                  IMov (Sized (QWORD_PTR, RegOffset (index, heap_reg)), Reg R11) ]
-            in
-            (current_instr @ new_mov_instr, index + 1) )
-          ([], 2) items
+            match e with
+            | CString _ ->
+                let list_elem_tag = get_imm_tag list_val in
+                let end_label = sprintf "str_content_valid_%d" list_elem_tag in
+                let is_str_label = sprintf "is_str_%d" list_elem_tag in
+                let format_str_mov = sprintf "format_str_mov_%d" list_elem_tag in
+                let isChar =
+                  compile_cexpr
+                    (CPrim1 (IsChar, list_val, tag))
+                    overall_env current_env num_args is_tail
+                in
+                let check_char_result =
+                  [ IMov (Reg scratch_reg, const_true);
+                    IMov (Reg RSI, compiled_val);
+                    ICmp (Reg RAX, Reg scratch_reg);
+                    IJne (Label is_str_label);
+                    ILineComment "if a character, move char into heap";
+                    IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
+                    IMov (Sized (QWORD_PTR, RegOffsetReg (heap_reg, R8, word_size, 0)), Reg R11);
+                    IAdd (Reg R8, Const 1L);
+                    IJmp (Label end_label);
+                    ILabel is_str_label ]
+                in
+                let isStr =
+                  compile_cexpr
+                    (CPrim1 (IsString, list_val, tag))
+                    overall_env current_env num_args is_tail
+                in
+                let check_str_result =
+                  [ IMov (Reg scratch_reg, const_false);
+                    IMov (Reg RSI, compiled_val);
+                    ICmp (Reg RAX, Reg scratch_reg);
+                    IJe (Label err_str_not_char) ]
+                in
+                let mov_char_in_str =
+                  [ IMov (Reg scratch_reg, compiled_val);
+                    ISub (Reg scratch_reg, HexConst heap_tag);
+                    (* R10 --> stores total size (SNAKEVAL) *)
+                    (* R9 --> stores index of sub string*)
+                    (* R8 --> stores index of heap *)
+                    ILineComment "before a loop to move substring into non-substring";
+                    IMov (Reg R10, RegOffset (size_index, scratch_reg));
+                    IShr (Reg R10, Const 1L);
+                    (* add the length of the substring to the length of the total string*)
+                    IAdd (Sized (QWORD_PTR, RegOffset (size_index, heap_reg)), Reg R10);
+                    IAdd (Reg R10, Const 2L);
+                    IMov (Reg R9, Const 2L);
+                    ILineComment "starting loop";
+                    ILabel format_str_mov;
+                    (* checking if we should break out of the loop*)
+                    ILineComment "checking if we should break out of loop";
+                    ICmp (Reg R9, Reg R10);
+                    IJge (Label end_label);
+                    (* getting the ith value in the substring --> confirm it's a char*)
+                    ILineComment "getting the ith value in the substring";
+                    IMov (Reg scratch_reg, RegOffsetReg (scratch_reg, R9, word_size, 0));
+                    IMov (Reg RDI, Reg scratch_reg);
+                    IAnd (Reg scratch_reg, HexConst char_tag_mask);
+                    ICmp (Reg scratch_reg, HexConst char_tag);
+                    IJne (Label err_sub_format_str);
+                    (* moving ith value into the open heap_reg spot*)
+                    ILineComment "moving the ith value into the heap_Reg";
+                    IMov (Reg scratch_reg, compiled_val);
+                    ISub (Reg scratch_reg, HexConst heap_tag);
+                    IMov
+                      ( Reg scratch_reg,
+                        Sized (QWORD_PTR, RegOffsetReg (scratch_reg, R9, word_size, 0)) );
+                    IMov
+                      (Sized (QWORD_PTR, RegOffsetReg (heap_reg, R8, word_size, 0)), Reg scratch_reg);
+                    (* increment all index registers and move the string back into R10 *)
+                    ILineComment "incrementing index registers before re-looping";
+                    IAdd (Reg R9, Const 1L);
+                    IAdd (Reg R8, Const 1L);
+                    IMov (Reg scratch_reg, compiled_val);
+                    ISub (Reg scratch_reg, HexConst heap_tag);
+                    IJmp (Label format_str_mov);
+                    (* end of the loop *)
+                    ILabel end_label ]
+                in
+                current_instr @ isChar @ check_char_result @ isStr @ check_str_result
+                @ mov_char_in_str
+            | _ ->
+                current_instr
+                @ [ IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
+                    IMov (Sized (QWORD_PTR, RegOffsetReg (heap_reg, R8, word_size, 0)), Reg R11);
+                    IAdd (Reg R8, Const 1L) ] )
+          [] items
       in
       (* FIXME: reserve (Int64.of_int total_moving) t_tag *)
       let garbage_collection = [] in
@@ -2248,10 +2341,16 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let postlude =
         [ IMov (Reg RAX, Reg heap_reg);
           IAdd (Reg RAX, HexConst heap_tag);
-          IAdd (Reg heap_reg, Const (Int64.of_int total_moving)) ]
+          (* IAdd (Reg heap_reg, Const (Int64.of_int total_moving))
+           *)
+          IMov (Reg scratch_reg, RegOffset (size_index, heap_reg));
+          IShr (Reg scratch_reg, Const 1L);
+          IAdd (Reg scratch_reg, Const 2L);
+          IAdd (Reg scratch_reg, Const (Int64.of_int padding));
+          IMul (Reg scratch_reg, Const (Int64.of_int word_size));
+          IAdd (Reg heap_reg, Reg scratch_reg) ]
       in
-      garbage_collection @ checking_out_of_mem @ meta_data_header @ size_header @ create_list_instr
-      @ postlude
+      garbage_collection @ checking_out_of_mem @ header_instr @ create_list_instr @ postlude
   | CSetItem (tuple, index, _, tag) | CGetItem (tuple, index, tag) ->
       let i_too_small_label, i_too_big_label, expected_tuple_label =
         match e with
@@ -2458,6 +2557,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
        %s:%s\n\
        %s:%s\n\
        %s:%s\n\
+       %s:%s\n\
        %s:%s\n"
       err_cmp_not_num
       (to_asm (native_call (Label "?error") [Const err_COMP_NOT_NUM; Reg RSI]))
@@ -2501,6 +2601,8 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
       (to_asm (native_call (Label "?error") [Const err_FIND_NOT_DICT; Reg RSI]))
       err_not_heap_item
       (to_asm (native_call (Label "?error") [Const err_NOT_HEAP_ITEM; Reg RSI]))
+      err_sub_format_str
+      (to_asm (native_call (Label "?error") [Const err_SUB_FORMAT_STR; Reg RSI]))
   in
   match anfed with
   | AProgram (body, tag) ->

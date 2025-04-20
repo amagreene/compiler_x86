@@ -403,10 +403,10 @@ let suite_tuple =
          t "desturcturing_sublists_basecase" "let t = (1, ((2, 3), 4)) in let (x, (y, z)) = t in x"
            "" "1";
          t "destructuring_op_on_subexpr"
-           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12"; 
+           "let t = (3, ((4, true), 5)) in let (x, (y, z)) = t in x + y[0] + z" "" "12";
          t "destructuring_func_args_basic" "def addpairs((x1, y1)): x1 + y1\n addpairs((1, 2))" ""
            "3";
-          t "destructuring_func_args_multiple"
+         t "destructuring_func_args_multiple"
            "def addpairs((x1, y1), (x2, y2)): x1 + y1 + x2 + y2\n addpairs((1, 2), (3, 4))" "" "10";
          t "destructuring_mult_destrc_input_outputs"
            "def addpairs((x1, y1), (x2, y2)): x1 + x2 + y1 + y2\n\
@@ -436,7 +436,7 @@ let suite_tuple =
          t "tuple_eq_cycle"
            "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false";
          (* test that tuple evaluation order is left to right *)
-         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ] 
+         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ]
 ;;
 
 (* Only about half of these tests work with garbage collection *)
@@ -559,15 +559,12 @@ let suite_check_type =
          t "istring_emptydict" "isstring({})" "" "false";
          t "isstring_nonempty" "isstring({~hi~: 3, ~hello~: 7})" "" "false";
          t "isstring_emptystring" "isstring(~~)" "" "true";
-         t "isstring_string" "isstring(~hiealdkj~)" "" "true";
-         ]
+         t "isstring_string" "isstring(~hiealdkj~)" "" "true" ]
 ;;
 
 let suite_string =
   "suite_string"
-  >::: [ 
-    
-  (* tparse "print_str" "~hello~"
+  >::: [ (* tparse "print_str" "~hello~"
            (Program
               ( [],
                 EString
@@ -588,7 +585,7 @@ let suite_string =
                     EId ("x", dummy_span) ],
                   dummy_span ),
               dummy_span ) ); *)
-         t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" "" "privet hi hola";
+         (* t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" "" "privet hi hola"; *)
          t "print_basic" "~hi~" "" "hi";
          (* t "length_str" "length(~hi~)" "" "2"; *)
 
@@ -603,19 +600,20 @@ let suite_string =
          t "tostring_string" "toString(~hello~)" "" "~hello~";
 
 
-          ]
+          
+         t "print_num" "~123409~" "" "123409";
+         t "print_Var_basic" "let x = ~hi~ in ~<x>~" "" "hi";
+         t "print_var_more_complex" "let x = ~hi~ in ~privet <x> ciao~" "" "privet hi ciao";
+         t "print_var_complex" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
+           "privet hi hola ciao";
+         t "print_long" "~hi my name is maya and i like pie~" "" "hi my name is maya and i like pie"
+         (* t "length_str" "length(~hi~)" "" "2"; *) ]
 ;;
 
 let suite_dict =
   "suite_dict"
-  >::: [ 
-
-      t "print_dict_empty" "{}" "" "{}";
-      t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}";
-
-         
-         
-         ]
+  >::: [ t "print_dict_empty" "{}" "" "{}";
+         t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}" ]
 ;;
 
 let suite_prim1 =
@@ -955,7 +953,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_string;
+           suite_string
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
