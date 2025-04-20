@@ -267,13 +267,13 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
 
 uint64_t tupleCounter = 0;
 
+/*
+Create the C-string representation of a SNAKEVAL heap item.
+*/
 char* heap_item_tostring(SNAKEVAL *addr) {
   char string[512];
-
-  string[0] = '~';
-  string[1] = '\0';
-  size_t idx = 1;
-
+  string[0] = '\0';
+  size_t idx = 0;
 
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
     // Check whether we've visited this tuple already
@@ -326,7 +326,6 @@ char* heap_item_tostring(SNAKEVAL *addr) {
   }
 
   if (idx < sizeof(string) - 2) {
-    string[idx++] = '~';
     string[idx] = '\0';
   }
   char *buffer = malloc(idx + 1);
@@ -340,9 +339,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
 Create C-string representation of a SNAKEVAL 
 */
 char* toCString(SNAKEVAL val) {  
-  printf("HELLO MAYA");
-
-  char string[1024];
+  char string[512];
   string[0] = '\0';
 
   if (val == NIL) {
@@ -379,6 +376,14 @@ char* toCString(SNAKEVAL val) {
 
 void printHelp(FILE *out, SNAKEVAL val) {
   char* string = toCString(val);
+  if (((val & HEAP_TAG_MASK) == HEAP_TAG)) {
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);
+    if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
+      fprintf(out, "~%s~", string);
+      free(string);
+      return;
+    }
+  }
   fprintf(out, "%s", string);
   free(string);
 }
@@ -393,7 +398,7 @@ SNAKEVAL toSnakeString(SNAKEVAL val) {
   char* raw_string = toCString(val);
 
   int length = strlen(raw_string);
-  SNAKEVAL* snake_string = malloc(2 * sizeof(SNAKEVAL) + length);
+  SNAKEVAL* snake_string = malloc(sizeof(SNAKEVAL) * (2 + length));
   if (!snake_string) { perror("Not enough space for malloc!"); exit(1); }
 
   snake_string[0] = STRING_MD;
