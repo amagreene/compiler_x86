@@ -11,7 +11,7 @@ extern SNAKEVAL our_code_starts_here(uint64_t* HEAP, int size) asm("?our_code_st
 extern void error(uint64_t code, SNAKEVAL val) asm("?error");
 extern SNAKEVAL set_stack_bottom(uint64_t* stack_bottom) asm("?set_stack_bottom");
 extern SNAKEVAL print(SNAKEVAL val) asm("?print");
-extern SNAKEVAL toString(SNAKEVAL val) asm("?toString");
+extern SNAKEVAL toSnakeString(SNAKEVAL val) asm("?toString");
 extern char* toCString(SNAKEVAL val);
 extern SNAKEVAL input() asm("?input");
 extern SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) asm("?print_stack");
@@ -268,55 +268,68 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
 uint64_t tupleCounter = 0;
 
 char* heap_item_tostring(SNAKEVAL *addr) {
-  char string[1024];
-  string[0] = '\0';
-  // printf("QUACK\n");
+  char string[512];
+
+  string[0] = '~';
+  string[1] = '\0';
+  size_t idx = 1;
+
 
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
     // Check whether we've visited this tuple already
     if ((*addr & 0x8000000000000000) != 0) {
-      sprintf(string, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF));
+      idx += snprintf(string + idx, sizeof(string) - idx, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF));
     }
     else {
       int len = (int)addr[1]/2;
-      sprintf(string, "(");
+      idx += snprintf(string + idx, sizeof(string) - idx, "(");
       for (int i = 2; i <= len + 1; i++) {
-        if (i > 2) strcat(string, ", ");
-        strcat(string, toCString(addr[i]));
+        if (i > 2) idx += snprintf(string + idx, sizeof(string) - idx, ", ");
+        char* item = toCString(addr[i]);
+        idx += snprintf(string + idx, sizeof(string) - idx, "%s", item);
+        free(item);
       }
-      if (len == 1) strcat(string, ",");
-      strcat(string, ")");
+      if (len == 1) idx += snprintf(string + idx, sizeof(string) - idx, ",");
+      idx += snprintf(string + idx, sizeof(string) - idx, ")");
     }
   }
   else if ((addr[0] & CLOSURE_MD_MASK) == CLOSURE_MD) {
-    fflush(stdout);
-    sprintf(string, "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
-  }
+    idx += snprintf(string + idx, sizeof(string) - idx,
+    "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
+}
   else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
     int len = (int)addr[1];
-    sprintf(string, "{");
+    idx += snprintf(string + idx, sizeof(string) - idx, "{");
 
     for (int i = 2; i <= len + 1; i = i + 2) {
-      if (i > 2) strcat(string, ", ");
-      strcat(string, toCString(addr[i]));
-      strcat(string, ": ");
-      strcat(string, toCString(addr[i + 1]));
+      if (i > 2) idx += snprintf(string + idx, sizeof(string) - idx, ", ");
+      char *key = toCString(addr[i]);
+      char *value = toCString(addr[i + 1]);
+      idx += snprintf(string + idx, sizeof(string) - idx, "%s: %s", key, value);
+      free(key);
+      free(value);
     }
-    if (len == 1) strcat(string, ",");
+    if (len == 1) idx += snprintf(string + idx, sizeof(string) - idx, ",");
 
-    strcat(string, "}");
+    idx += snprintf(string + idx, sizeof(string) - idx, "}");
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
-    // printf("FOUND MOOOOO");
     int len = (int)addr[1]/2;
     for (int i = 2; i < len + 2; i++) {
-      strcat(string, toCString(addr[i]));
+      char *ch = toCString(addr[i]);
+      idx += snprintf(string + idx, sizeof(string) - idx, "%s", ch);
+      free(ch);
     }
   }
   else {
-    sprintf(string, "Unknown heap value: %#018llx", *addr);
+    idx += snprintf(string + idx, sizeof(string) - idx, "Unknown heap value: %#018llx", *addr);
   }
-  char *buffer = malloc(strlen(string) + 1);
+
+  if (idx < sizeof(string) - 2) {
+    string[idx++] = '~';
+    string[idx] = '\0';
+  }
+  char *buffer = malloc(idx + 1);
   if (buffer != NULL) {
     strcpy(buffer, string);
   }
@@ -327,31 +340,34 @@ char* heap_item_tostring(SNAKEVAL *addr) {
 Create C-string representation of a SNAKEVAL 
 */
 char* toCString(SNAKEVAL val) {  
+  printf("HELLO MAYA");
+
   char string[1024];
-  string[0] = '\0';   // initialize as empty string
+  string[0] = '\0';
+
   if (val == NIL) {
-    sprintf(string, "%s", "nil");
+    snprintf(string, sizeof(string), "nil");
   }
   else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    sprintf(string, "%ld", ((int64_t)val / 2));
+    snprintf(string, sizeof(string), "%ld", ((int64_t)val) >> 1);
   }
   else if(val == BOOL_TRUE) {
-    sprintf(string, "%s", "true");
+    snprintf(string, sizeof(string), "true");
   }
   else if(val == BOOL_FALSE) {
-    sprintf(string, "%s", "false");
+    snprintf(string, sizeof(string), "false");
   }
   else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
     int ascii_val = val >> 4;
     char character = (char)ascii_val;
-    sprintf(string, "%c", character);
+    snprintf(string, sizeof(string), "%c", character);
   }
   else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
-    uint64_t* addr = (uint64_t*)(val - HEAP_TAG);
-    return heap_item_tostring(addr);
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);  // clear tag bits
+    return heap_item_tostring(addr);  // already allocates a buffer
   }
   else {
-    sprintf(string, "Unknown value: %#018llx", val);
+    snprintf(string, sizeof(string), "Unknown value: %#018llx", val);
   }
   char *buffer = malloc(strlen(string) + 1);
   if (buffer != NULL) {
@@ -373,9 +389,8 @@ Converts the SNAKEVAL to a SNAKE-string. First converts the given SNAKEVAL to a 
 then creates a SNAKE-string of the string metadata block, length of the string, and the
 string contents itself (made of tagged SNAKE characters).
 */
-SNAKEVAL toString(SNAKEVAL val) {  
+SNAKEVAL toSnakeString(SNAKEVAL val) {  
   char* raw_string = toCString(val);
-  // printf("QUACK %s\n", raw_string);
 
   int length = strlen(raw_string);
   SNAKEVAL* snake_string = malloc(2 * sizeof(SNAKEVAL) + length);
@@ -384,14 +399,10 @@ SNAKEVAL toString(SNAKEVAL val) {
   snake_string[0] = STRING_MD;
   snake_string[1] = length * 2;
   for (int i = 0; i < length; i++) {
-    printf("%c\n", raw_string[i]);
     snake_string[i + 2] = (raw_string[i] << 4) | CHAR_TAG;
   }
   free(raw_string);
-  uint64_t actual_string = (uint64_t)snake_string | HEAP_TAG;
-  return print((SNAKEVAL)actual_string);
-  // TODO: need to tag this as a heap item (correctly)
-  // return ((uint64_t)snake_string) || HEAP_TAG;
+  return (uint64_t)snake_string | HEAP_TAG;
 }
 
 

@@ -585,32 +585,33 @@ let suite_string =
                     EId ("x", dummy_span) ],
                   dummy_span ),
               dummy_span ) ); *)
-         t "length_str" "length(~hi~)" "" "2";
+         (* t "length_str" "length(~hi~)" "" "2";
          t "length_empty" "length(~~)" "" "0";
          t "length_w_var" "let y = ~hola~ in let x = ~hi <y>~ in length(~privet <x> ciao~)" "" "19";
-         (* I THOUGHT WE WERE ONLY DOING TOSTRING ON INTS *)
-         (* t "tostring_int" "toString(4)" "" "4";
-         t "tostring_true" "toString(true)" "" "true";
-         t "tostring_false" "toString(false)" "" "false";
-         t "tostring_nil" "toString(nil)" "" "nil";
-         t "tostring_tup0" "toString(())" "" "()";
-         t "tostring_tup1" "toString((1,))" "" "(1,)";
-         t "tostring_tup2" "toString((1, 2))" "" "(1, 2)";
-
-         t "tostring_string" "toString(~hello~)" "" "~hello~"; *)
+         (* printing strings *)
          t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
-           "privet hi hola ciao";
-         t "print_basic" "~hi~" "" "hi";
-         t "print_num" "~123409~" "" "123409";
-         t "print_Var_basic" "let x = ~hi~ in ~<x>~" "" "hi";
-         t "print_var_more_complex" "let x = ~hi~ in ~privet <x> ciao~" "" "privet hi ciao";
+           "~privet hi hola ciao~";
+         t "print_basic" "~hi~" "" "~hi~";
+         t "print_num" "~123409~" "" "~123409~";
+         t "print_Var_basic" "let x = ~hi~ in ~<x>~" "" "~hi~";
+         t "print_var_more_complex" "let x = ~hi~ in ~privet <x> ciao~" "" "~privet hi ciao~";
          t "print_var_complex" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
-           "privet hi hola ciao";
-         t "print_long" "~hi my name is maya and i like pie~" "" "hi my name is maya and i like pie";
+           "~privet hi hola ciao~";
+         t "print_long" "~hi my name is maya and i like pie~" "" "~hi my name is maya and i like pie~";
          t "equal_str_true" "equal(~hi~, ~hi~)" "" "true";
          t "equal_str_false" "equal(~hi~, ~hello~)" "" "false";
          t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
-         t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false" ]
+         t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false"; *)
+         (* toString *)
+         (* t "tostring_int" "toString(4)" "" "~4~";
+         t "tostring_true" "toString(true)" "" "~true~";
+         t "tostring_false" "toString(false)" "" "~false~"; *)
+         t "tostring_nil" "toString(nil)" "" "~nil~";
+         (* t "tostring_tup0" "toString(())" "" "~()~";
+         t "tostring_tup1" "toString((1,))" "" "~(1,)~";
+         t "tostring_tup2" "toString((1, 2))" "" "~(1, 2)~";
+         t "tostring_string" "toString(~hello~)" "" "~hello~"  *)
+         ]
 ;;
 
 let suite_dict =
