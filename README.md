@@ -24,11 +24,11 @@ tuples 1st index issize
 | ------------------------------------------------------------ |
 | Bit Pattern       | Hex tag | Mask   | Value type            |
 | ----------------- | ------- | ------ | --------------------- |
-| 0x0000000[w010]   | 0x2     | 0x7    | Tuple                 |
+| 0x0000000[0010]   | 0x2     | 0xF    | Tuple                 |
 | 0x0000000[0100]   | 0x4     | 0xF    | String                |
-| 0x0000000[w110]   | 0x6     | 0x7    | Dictionary            |
+| 0x0000000[0110]   | 0x6     | 0xF    | Dictionary            |
 | 0xWWWWWWW[1100]   | 0xC     | 0xF    | Closure               |
-
+| 0xWWWWWWW[1110]   | 0xE     | 0xF    | AppendBlock           | 
 
 # Syntax
 
@@ -69,7 +69,7 @@ let x = 4, y = true, z = "meow" in
 
 Creating an empty dictionary
 ```
-let mydict = {} in
+let mydict = {}[100] in
     ...
 ```
 
@@ -156,13 +156,22 @@ to get the actual character given SNAKEVAL character:
 # Memory layout
 
 tuples
-metadata, size, .....
+metadata, size, ....., append_ptr
 
 closures
 [heap metadata, arity, code pointer, # free vars, var 1, var 2, padding?]
 
 string
 metadata, length (snakeval number of chars), ....
+
+dict
+metadata, length, items ..., append pointer (null or append pointer to rest of dictionary)
+
+To append to a dictionarty, instead of creating a whole new dictionary, the last block will be a pointer
+to the new items added to the dictionary (creating a linked list in memory)
+
+
+
 
 
 concat(concat(a, b), c)

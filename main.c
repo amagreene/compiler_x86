@@ -154,6 +154,44 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
   }
 }
 
+SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) {
+  if (heap_item == NIL) {
+    error(ERR_NIL_DEREF, heap_item);
+  }
+  if ((heap_item & HEAP_TAG_MASK) != HEAP_TAG) {
+    error(ERR_SET_NOT_TUPLE, heap_item);
+  }
+  SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
+  if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
+    int new_index = get_index_int(index, addr[1]);
+    addr[new_index] = new_value;
+    return new_value;
+  }
+  else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
+    error(ERR_SET_NOT_TUPLE, heap_item);
+  }
+  else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
+    if ((index & HEAP_TAG_MASK) != HEAP_TAG) {
+      error(ERR_KEY_NOT_STR, index);
+    }
+    SNAKEVAL* index_addr = (SNAKEVAL*)(index - HEAP_TAG);
+    if ((index_addr[0] & STRING_MD_MASK) != STRING_MD) {
+      error(ERR_KEY_NOT_STR, index);
+    }
+    int len = (int)addr[1];
+    for (int i = 2; i < len; i = i + 2) {
+      if (equal(index, addr[i]) == BOOL_TRUE) {
+        addr[i + 1] = new_value;
+        return new_value;
+      }
+    }
+    // WE NEED TO MAKE A NEW DICTIONARY 
+  }
+  else {
+    error(ERR_GET_NOT_TUPLE, heap_item);
+  }
+}
+
 
 typedef struct equal_cache {
   SNAKEVAL left;

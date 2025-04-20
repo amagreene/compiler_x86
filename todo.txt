@@ -4,6 +4,7 @@ TODO:
    19. Make garbage collection work with new tag values for stuff 
    20. Add more thorough tests for stuff
    21. Make presentation for Wednesday 
+   22. Throw error if key already in dict
 
 -----------------------------------------------------------------------------------------------------------
 In Progress: 

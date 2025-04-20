@@ -617,6 +617,9 @@ let suite_dict =
   "suite_dict"
   >::: [ t "print_dict_empty" "{}" "" "{}";
          t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}";
+        t "print_dict_long" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000}" "" "{hi: 3, hello: 4, bye: 5, goodbye: 1000}";
+      t "print_dict_really_long" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000, ~adios~: 123, ~hola~: 232}" "" "{hi: 3, hello: 4, bye: 5, goodbye: 1000, adios: 123, hola: 232}";
+
          t "lenth_dict_basic" "let x = {~hi~: 3, ~hello~: 4} in length(x)" "" "2";
          t "print_dict_w_var" "let y = ~hi~ in let x = {~<y>~: 3, ~hello~: 4} in x" ""
            "{hi: 3, hello: 4}";
@@ -624,7 +627,10 @@ let suite_dict =
          terr "err_key_missing" "let x = {~hi~: 3, ~hello~: 4} in x[~bye~]" ""
            "key missing in dictionary, got key: bye";
          terr "err_key_invalid" "let x = {~hi~: 3, ~hello~: 4} in x[123]" ""
-           "index for accessing a dictionary value not a string. Got: 123" ]
+           "index for accessing a dictionary value not a string. Got: 123";
+           
+           
+           ]
 ;;
 
 let suite_prim1 =
@@ -964,7 +970,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_dict
+           suite_tuple
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

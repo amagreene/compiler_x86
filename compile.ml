@@ -2228,10 +2228,18 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let og_heap_thing_size = List.length key_items in
       let mov_r15_val = og_heap_thing_size + 2 in
       let padding =
-        if og_heap_thing_size mod 2 = 0 then
-          1
-        else
-          0
+        match e with
+        | CString _ | CTuple _ ->
+            if og_heap_thing_size mod 2 = 0 then
+              1
+            else
+              0
+        | CDict _ ->
+            if og_heap_thing_size mod 2 = 0 then
+              0
+            else
+              1
+        | _ -> raise (InternalCompilerError "impossible")
       in
       let total_moving = (mov_r15_val + padding) * word_size in
       (* store size as a SNAKE_VAL *)
@@ -2334,6 +2342,35 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                     IAdd (Reg R8, Const 1L) ] )
           [] all_items
       in
+      let add_append_ptr_and_padding =
+        match e with
+        | CString _ | CTuple _ ->
+            [ IMov (Reg scratch_reg, RegOffset (size_index, heap_reg));
+              IShr (Reg scratch_reg, Const 1L);
+              IAdd (Reg scratch_reg, Const 2L);
+              IMul (Reg scratch_reg, Const (Int64.of_int word_size));
+              IAdd (Reg heap_reg, Reg scratch_reg);
+              (* add the padding*)
+              IAdd (Reg scratch_reg, Const (Int64.of_int padding));
+              IMul (Reg scratch_reg, Const (Int64.of_int word_size));
+              IAdd (Reg heap_reg, Reg scratch_reg) ]
+        | CDict _ ->
+            [ (* move the null pointer as the append pointer in a dictionary *)
+              IMov (Reg scratch_reg, RegOffset (size_index, heap_reg));
+              IAdd (Reg scratch_reg, Const 2L);
+              IMul (Reg scratch_reg, Const (Int64.of_int word_size));
+              IAdd (Reg heap_reg, Reg scratch_reg);
+              IMov (Reg scratch_reg, HexConst nil_address);
+              IAdd (Reg scratch_reg, HexConst nil_tag);
+              (* move the append ptr to the fre spot in heap_reg*)
+              IMov (Sized (QWORD_PTR, RegOffset (0, heap_reg)), Reg scratch_reg);
+              IAdd (Reg heap_reg, Const (Int64.of_int word_size));
+              (* add any additional padding *)
+              IMov (Reg scratch_reg, Const (Int64.of_int padding));
+              IMul (Reg scratch_reg, Const (Int64.of_int word_size));
+              IAdd (Reg heap_reg, Reg scratch_reg) ]
+        | _ -> raise (InternalCompilerError "impossible")
+      in
       (* FIXME: reserve (Int64.of_int total_moving) t_tag *)
       let garbage_collection = [] in
       let checking_out_of_mem =
@@ -2348,17 +2385,12 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let postlude =
         [ IMov (Reg RAX, Reg heap_reg);
-          IAdd (Reg RAX, HexConst heap_tag);
+          IAdd (Reg RAX, HexConst heap_tag)
           (* IAdd (Reg heap_reg, Const (Int64.of_int total_moving))
-           *)
-          IMov (Reg scratch_reg, RegOffset (size_index, heap_reg));
-          IShr (Reg scratch_reg, Const 1L);
-          IAdd (Reg scratch_reg, Const 2L);
-          IAdd (Reg scratch_reg, Const (Int64.of_int padding));
-          IMul (Reg scratch_reg, Const (Int64.of_int word_size));
-          IAdd (Reg heap_reg, Reg scratch_reg) ]
+           *) ]
       in
       garbage_collection @ checking_out_of_mem @ header_instr @ create_list_instr @ postlude
+      @ add_append_ptr_and_padding
   | CGetItem (tuple, index, _) ->
       let compiled_tuple = compile_imm tuple current_env in
       let compiled_index = compile_imm index current_env in
