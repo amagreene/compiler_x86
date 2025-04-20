@@ -955,7 +955,14 @@ let suite_function =
          (* native functions *)
          t "higher_order_equal" "let x = equal in x(4, 5)" "" "false";
          t "input_higher_order" "let x = input in let y = x() in y" "4" "4";
-         t "passing_in_native" "def apply(f, x, y): f(x, y) \n apply(equal, 3, 4)" "" "false" ]
+         t "passing_in_native" "def apply(f, x, y): f(x, y) \n apply(equal, 3, 4)" "" "false";
+         t "toint_ok" "toInt(~3~)" "" "3";
+         t "toint_neg" "toInt(~-30000099~)" "" "-30000099";
+         terr "toint_string_err1" "toInt(~hello~)" "" "toInt expected numeric string, got ~hello~";
+         terr "toint_string_err2" "toInt(~456h0~)" "" "toInt expected numeric string, got ~456h0~";
+         terr "toint_non_string1" "toInt(false)" "" "toInt expected numeric string, got false";
+         terr "toint_non_string2" "toInt((1, 2, 3))" "" "toInt expected numeric string, got (1, 2, 3)";
+      ]
 ;;
 
 let temp_suite =
@@ -971,7 +978,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_tuple
+           suite_function
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

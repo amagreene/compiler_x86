@@ -136,7 +136,7 @@ binop_operand :
   // Function calls
   | binop_operand LPARENNOSPACE exprs RPAREN %prec LPARENNOSPACE {
       match $1 with
-        | EId("input", _) | EId ("concat", _) | EId("equal", _) | EId("toString", _) | EId("stringToInd", _) -> EApp($1, $3, Native, full_span())
+        | EId("input", _) | EId ("concat", _) | EId("equal", _) | EId("toString", _) | EId("toInt", _) -> EApp($1, $3, Native, full_span())
         | EId("length", _) -> 
           (* force exactly one argument, extract it, or error *)
           (match $3 with

@@ -12,7 +12,7 @@ extern void error(uint64_t code, SNAKEVAL val) asm("?error");
 extern SNAKEVAL set_stack_bottom(uint64_t* stack_bottom) asm("?set_stack_bottom");
 extern SNAKEVAL print(SNAKEVAL val) asm("?print");
 extern SNAKEVAL toSnakeString(SNAKEVAL val) asm("?toString");
-extern char* toCString(SNAKEVAL val);
+extern SNAKEVAL toSnakeInt(SNAKEVAL val) asm("?toInt");
 extern SNAKEVAL input() asm("?input");
 extern SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) asm("?print_stack");
 extern SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) asm("?equal");
@@ -20,6 +20,8 @@ extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* f
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
 extern SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) asm("?getItem");
+char* toCString(SNAKEVAL val);
+char* heap_item_tostring(SNAKEVAL *addr);
 
 // STACK TAGS
 const uint64_t NUM_TAG          = 0x0000000000000000;
@@ -77,6 +79,7 @@ const uint64_t ERR_FIND_NOT_DICT    = 22;
 const uint64_t ERR_NOT_HEAP_ITEM    = 23;
 const uint64_t ERR_SUB_FORMAT_STR   = 24;
 const uint64_t ERR_DICT_GET_NOT_STR = 25;
+const uint64_t ERR_TO_INT           = 26;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -95,6 +98,45 @@ uint64_t* TO_S;
 uint64_t* TO_E;
 
 
+/*
+Create C-string representation of a SNAKEVAL 
+*/
+char* toCString(SNAKEVAL val) {  
+  char string[512];
+  string[0] = '\0';
+
+  if (val == NIL) {
+    snprintf(string, sizeof(string), "nil");
+  }
+  else if((val & NUM_TAG_MASK) == NUM_TAG) {
+    snprintf(string, sizeof(string), "%ld", ((int64_t)val) >> 1);
+  }
+  else if(val == BOOL_TRUE) {
+    snprintf(string, sizeof(string), "true");
+  }
+  else if(val == BOOL_FALSE) {
+    snprintf(string, sizeof(string), "false");
+  }
+  else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
+    int ascii_val = val >> 4;
+    char character = (char)ascii_val;
+    snprintf(string, sizeof(string), "%c", character);
+  }
+  else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);  // clear tag bits
+    return heap_item_tostring(addr);  // already allocates a buffer
+  }
+  else {
+    snprintf(string, sizeof(string), "Unknown value: %#018llx", val);
+  }
+  char *buffer = malloc(strlen(string) + 1);
+  if (buffer != NULL) {
+    strcpy(buffer, string);
+  }
+  return buffer;
+}
+
+
 // Returns the index (not as a snakevalue). Calls on error if invalid index
 int get_index_int(SNAKEVAL index, SNAKEVAL length) {
   if ((index & NUM_TAG_MASK) != NUM_TAG) {
@@ -108,9 +150,7 @@ int get_index_int(SNAKEVAL index, SNAKEVAL length) {
   else if (new_index >= new_length) {
     error(ERR_GET_HIGH_INDEX, index);
   }
-  else {
-    return new_index + 2;
-  }
+  return new_index + 2;
 }
 
 SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
@@ -295,7 +335,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
   }
   else if ((addr[0] & CLOSURE_MD_MASK) == CLOSURE_MD) {
     idx += snprintf(string + idx, sizeof(string) - idx,
-    "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
+    "<function: arity %lu, free vars %lu>", addr[1] / 2, addr[3] / 2);
 }
   else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
     int len = (int)addr[1];
@@ -322,51 +362,13 @@ char* heap_item_tostring(SNAKEVAL *addr) {
     }
   }
   else {
-    idx += snprintf(string + idx, sizeof(string) - idx, "Unknown heap value: %#018llx", *addr);
+    idx += snprintf(string + idx, sizeof(string) - idx, "Unknown heap value: %#018lx", *addr);
   }
 
   if (idx < sizeof(string) - 2) {
     string[idx] = '\0';
   }
   char *buffer = malloc(idx + 1);
-  if (buffer != NULL) {
-    strcpy(buffer, string);
-  }
-  return buffer;
-}
-
-/*
-Create C-string representation of a SNAKEVAL 
-*/
-char* toCString(SNAKEVAL val) {  
-  char string[512];
-  string[0] = '\0';
-
-  if (val == NIL) {
-    snprintf(string, sizeof(string), "nil");
-  }
-  else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    snprintf(string, sizeof(string), "%ld", ((int64_t)val) >> 1);
-  }
-  else if(val == BOOL_TRUE) {
-    snprintf(string, sizeof(string), "true");
-  }
-  else if(val == BOOL_FALSE) {
-    snprintf(string, sizeof(string), "false");
-  }
-  else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
-    int ascii_val = val >> 4;
-    char character = (char)ascii_val;
-    snprintf(string, sizeof(string), "%c", character);
-  }
-  else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
-    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);  // clear tag bits
-    return heap_item_tostring(addr);  // already allocates a buffer
-  }
-  else {
-    snprintf(string, sizeof(string), "Unknown value: %#018llx", val);
-  }
-  char *buffer = malloc(strlen(string) + 1);
   if (buffer != NULL) {
     strcpy(buffer, string);
   }
@@ -408,6 +410,30 @@ SNAKEVAL toSnakeString(SNAKEVAL val) {
   }
   free(raw_string);
   return (uint64_t)snake_string | HEAP_TAG;
+}
+
+
+/*
+Tries to convert a SNAKE-string to a SNAKE-int.
+Raises ERR_TO_INT if given a non-string or a non-numeric string.
+*/
+SNAKEVAL toSnakeInt(SNAKEVAL val) {
+  // check that operand is a string
+  if (((val & HEAP_TAG_MASK) == HEAP_TAG)) {
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);
+    if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
+
+      char* endptr;
+      char* str = toCString(val);
+      long i = strtol(str, &endptr, 10);
+
+      // check for conversion errors: no digits found or leftover junk
+      if (!(endptr == str || *endptr != '\0')) {
+        return ((SNAKEVAL)i << 1) | NUM_TAG; // SNAKEVAL-tagged int
+      }
+    }
+  }
+  error(ERR_TO_INT, val);
 }
 
 
@@ -578,8 +604,11 @@ void error(uint64_t code, SNAKEVAL val) {
   case ERR_DICT_GET_NOT_STR:
     fprintf(stderr, "Error: index for accessing a dictionary value not a string. Got: "); printHelp(stderr, val);
     break;
+  case ERR_TO_INT:
+    fprintf(stderr, "Error: toInt expected numeric string, got "); printHelp(stderr, val);
+    break;
   default:
-    fprintf(stderr, "Error: Unknown error code: %llu, val: ", code); printHelp(stderr, val);
+    fprintf(stderr, "Error: Unknown error code: %lu, val: ", code); printHelp(stderr, val);
   }
   fprintf(stderr, "\n");
   fflush(stderr);
