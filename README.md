@@ -112,10 +112,6 @@ remove(mydict, "key1")
 | 28         | err_not_dict         | expected a dictionary                             | keys(4)           |
 | 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}  |
 
-# Nice to have things
-tostring(tuple)
-tostring(bool)
-use double quotes and single quotes interchangeably (as long as they match)
 
 # String invariants
 

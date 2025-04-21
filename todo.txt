@@ -20,6 +20,13 @@ Need to Test:
 - dict with keys of different types (proper error)
 
 -----------------------------------------------------------------------------------------------------------
+Nice to have things (but low priority):
+
+- use double quotes and single quotes interchangeably (as long as they match) (instead of ~)
+- concat tuples and dictionaries
+- hash tables so that appending and lookup is less expensive
+
+-----------------------------------------------------------------------------------------------------------
 Finished: 
         1. IsTuple
         2. IsDict 

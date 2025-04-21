@@ -620,9 +620,17 @@ let suite_string =
          t "tostring_tup1" "toString((1,))" "" "~(1,)~";
          t "tostring_tup2" "toString((1, 2))" "" "~(1, 2)~";
          t "tostring_string" "toString(~hello~)" "" "~hello~";
-         t "concat1" "~hello ~ @ ~world~" "" "~hello world~";
-         t "concat2" "~my name ~ @ ~is~ @ ~ amanda~ @ ~ hiiiiii~" "" "~my name is amanda hiiiiii~"
-       ]
+         (* string concatenation *)
+         t "concat_two" "~hello ~ @ ~world~" "" "~hello world~";
+         t "concat_empty1" "~world~ @ ~~" "" "~world~";
+         t "concat_empty2" "~~ @ ~world~" "" "~world~";
+         t "concat_multiple" "~my name ~ @ ~is~ @ ~ amanda~ @ ~ hiiiiii~" ""
+           "~my name is amanda hiiiiii~";
+         terr "concat_multiple_err" "~hello ~ @ ~world ~ @ nil @ ~ hiiiiii~" ""
+           "cannot concatenate non-string nil";
+         terr "concat_type_error1" "true @ ~meow~" "" "cannot concatenate non-string true";
+         terr "concat_type_error2" "~true~ @ 3" "" "cannot concatenate non-string 3";
+         terr "concat_type_error3" "(1, 2, 3) @ ~3~" "" "cannot concatenate non-string (1, 2, 3)" ]
 ;;
 
 let suite_dict =
@@ -651,7 +659,8 @@ let suite_dict =
          t "dict_key_format_str" "let y = ~hi~ in let x = {~<y>~: 3, ~hello~: 4} in x" ""
            "{~hi~: 3, ~hello~: 4}";
          (* mutate dictionary *)
-         t "setdict_0key" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~] := 1; x" "" "{~hi~: 1, ~hello~: 4}";
+         t "setdict_0key" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~] := 1; x" ""
+           "{~hi~: 1, ~hello~: 4}";
          t "setdict_return_val0"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hi~] := 1 in value0" "" "1";
          t "setdict_1key" "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hello~] := 1 in x" ""
@@ -1018,8 +1027,7 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ (* suite_print;
-      suite_string *)
+    >::: [ suite_print;
            suite_dict;
            suite_string
            (* TODO: BROKEN *)
