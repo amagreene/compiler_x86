@@ -124,6 +124,10 @@ let err_CONCAT_NOT_STR = 26L
 
 let err_TO_INT = 26L
 
+let err_CONCAT_NOT_STR = 27L
+
+let err_NOT_DICT = 28L
+
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
 
 let first_six_args_registers = [RDI; RSI; RDX; RCX; R8; R9]
@@ -190,6 +194,8 @@ let err_dict_get_not_str = "?err_dict_get_not_str"
 
 let err_concat_not_str = "?err_concat_not_str"
 
+let err_not_dict = "?err_not_dict"
+
 let heap_end_label = "?HEAP_END"
 
 (* you can add any functions or data defined by the runtime here for future use *)
@@ -211,7 +217,7 @@ let native_fun_bindings =
   [ ("input", (dummy_span, Some 0));
     ("equal", (dummy_span, Some 2));
     ("toString", (dummy_span, Some 1));
-    ("toInt", (dummy_span, Some 1)); ]
+    ("toInt", (dummy_span, Some 1)) ]
 ;;
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -2125,12 +2131,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             IMov (Reg RSI, e_reg_2);
             IJne (Label err_unpack_tuple) ]
       | Concat ->
-        [ ILineComment "concatenating two strings";
-          IMov (Reg RDI, e_reg_1);
-          IMov (Reg RSI, e_reg_2);
-          ICall (Label "?concat");
-        ]
-         )
+          [ ILineComment "concatenating two strings";
+            IMov (Reg RDI, e_reg_1);
+            IMov (Reg RSI, e_reg_2);
+            ICall (Label "?concat") ] )
   | CApp (lambda_name, args, Snake, tag) ->
       let func_name =
         match lambda_name with
@@ -2216,6 +2220,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           | "equal" -> "?equal"
           | "toString" -> "?toString"
           | "toInt" -> "?toInt"
+          | "keys" -> "?getDictKeys"
           | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
         in
         let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
@@ -2522,6 +2527,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
      extern ?concat\n\
      extern ?getItem\n\
      extern ?setItem\n\
+     extern ?getDictKeys\n\
      extern ?try_gc\n\
      extern ?naive_print_heap\n\
      extern ?HEAP\n\
@@ -2532,6 +2538,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
   let suffix =
     sprintf
       "\n\
+       %s:%s\n\
        %s:%s\n\
        %s:%s\n\
        %s:%s\n\
@@ -2598,6 +2605,8 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
       (to_asm (native_call (Label "?error") [Const err_NOT_HEAP_ITEM; Reg RSI]))
       err_sub_format_str
       (to_asm (native_call (Label "?error") [Const err_SUB_FORMAT_STR; Reg RSI]))
+      err_not_dict
+      (to_asm (native_call (Label "?error") [Const err_NOT_DICT; Reg RSI]))
   in
   match anfed with
   | AProgram (body, tag) ->

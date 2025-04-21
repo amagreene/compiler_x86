@@ -17,6 +17,8 @@ extern SNAKEVAL input() asm("?input");
 extern SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) asm("?print_stack");
 extern SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) asm("?equal");
 extern SNAKEVAL concatString(SNAKEVAL str1, SNAKEVAL str2) asm("?concat");
+extern SNAKEVAL getDictKeys(SNAKEVAL) asm("?getDictKeys");
+
 extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* first_frame, uint64_t* stack_top) asm("?try_gc");
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
@@ -85,6 +87,7 @@ const uint64_t ERR_SUB_FORMAT_STR   = 24;
 const uint64_t ERR_DICT_GET_NOT_STR = 25;
 const uint64_t ERR_TO_INT           = 26;
 const uint64_t ERR_CONCAT_NOT_STR   = 27;
+const uint64_t ERR_NOT_DICT         = 28;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -803,6 +806,9 @@ void error(uint64_t code, SNAKEVAL val) {
     break;
   case ERR_CONCAT_NOT_STR:
     fprintf(stderr, "Error: cannot concatenate non-string "); printHelp(stderr, val);
+    break;
+  case ERR_NOT_DICT:
+    fprintf(stderr, "Error: expected a dictionary, got "); printHelp(stderr, val);
     break;
   default:
     fprintf(stderr, "Error: Unknown error code: %lu, val: ", code); printHelp(stderr, val);
