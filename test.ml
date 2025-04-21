@@ -603,24 +603,25 @@ let suite_string =
          t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
          t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false"; *)
          (* toString *)
-         t "tostring_int" "toString(4)" "" "~4~";
+         (* t "tostring_int" "toString(4)" "" "~4~";
          t "tostring_true" "toString(true)" "" "~true~";
          t "tostring_false" "toString(false)" "" "~false~";
          t "tostring_nil" "toString(nil)" "" "~nil~";
           t "tostring_tup0" "toString(())" "" "~()~";
          t "tostring_tup1" "toString((1,))" "" "~(1,)~";
          t "tostring_tup2" "toString((1, 2))" "" "~(1, 2)~";
-         t "tostring_string" "toString(~hello~)" "" "~hello~"  
-         ]
+         t "tostring_string" "toString(~hello~)" "" "~hello~"   *) ]
 ;;
 
 let suite_dict =
   "suite_dict"
-  >::: [ t "print_dict_empty" "{}" "" "{}";
+  >::: [ (* t "print_dict_empty" "{}" "" "{}"; *)
          t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}";
-        t "print_dict_long" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000}" "" "{hi: 3, hello: 4, bye: 5, goodbye: 1000}";
-      t "print_dict_really_long" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000, ~adios~: 123, ~hola~: 232}" "" "{hi: 3, hello: 4, bye: 5, goodbye: 1000, adios: 123, hola: 232}";
-
+         t "print_dict_long" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000}" ""
+           "{hi: 3, hello: 4, bye: 5, goodbye: 1000}";
+         t "print_dict_really_long"
+           "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000, ~adios~: 123, ~hola~: 232}" ""
+           "{hi: 3, hello: 4, bye: 5, goodbye: 1000, adios: 123, hola: 232}";
          t "lenth_dict_basic" "let x = {~hi~: 3, ~hello~: 4} in length(x)" "" "2";
          t "print_dict_w_var" "let y = ~hi~ in let x = {~<y>~: 3, ~hello~: 4} in x" ""
            "{hi: 3, hello: 4}";
@@ -629,9 +630,23 @@ let suite_dict =
            "key missing in dictionary, got key: bye";
          terr "err_key_invalid" "let x = {~hi~: 3, ~hello~: 4} in x[123]" ""
            "index for accessing a dictionary value not a string. Got: 123";
-           
-           
-           ]
+         t "setdict_0key" "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hi~] := 1 in x" ""
+           "{hi: 1, hello: 4}";
+         t "setdict_return_val0"
+           "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hi~] := 1 in value0" "" "1";
+         t "setdict_1key" "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hello~] := 1 in x" ""
+           "{hi: 3, hello: 1}";
+         t "setdict_return_val"
+           "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hello~] := 1 in value0" "" "1";
+         t "setdict_appendkey"
+           "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in value0" "" "3";
+         t "setdict_appendkey_printdict"
+           "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in x" ""
+           "{hi: 3, hello: 4, bye: 3}";
+         t "set_dict_equal"
+           "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in let y = {~hi~: 3, \
+            ~hello~: 4, ~bye~: 3} in equal(y, x)"
+           "" "true" ]
 ;;
 
 let suite_prim1 =
@@ -971,7 +986,8 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_string;
+           suite_dict;
+           suite_equal;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

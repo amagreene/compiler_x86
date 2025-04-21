@@ -20,6 +20,7 @@ extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* f
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
 extern SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) asm("?getItem");
+extern SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) asm("?setItem");
 
 // STACK TAGS
 const uint64_t NUM_TAG          = 0x0000000000000000;
@@ -38,6 +39,7 @@ const uint64_t TUPLE_MD         = 0x0000000000000002;
 const uint64_t STRING_MD        = 0x0000000000000004;
 const uint64_t DICT_MD          = 0x0000000000000006;
 const uint64_t CLOSURE_MD       = 0x000000000000000C;
+const uint64_t APPEND_MD        = 0x000000000000000E;
 
 
 // MASKS
@@ -46,10 +48,11 @@ const uint64_t BOOL_TAG_MASK    = 0x000000000000000F;
 const uint64_t CHAR_TAG_MASK    = 0x000000000000000F;
 const uint64_t FWD_PTR_TAG_MASK = 0x0000000000000007;
 const uint64_t HEAP_TAG_MASK    = 0x0000000000000007;
-const uint64_t TUPLE_MD_MASK    = 0x0000000000000007;
+const uint64_t TUPLE_MD_MASK    = 0x000000000000000F;
 const uint64_t STRING_MD_MASK   = 0x000000000000000F;
-const uint64_t DICT_MD_MASK     = 0x0000000000000007;
+const uint64_t DICT_MD_MASK     = 0x000000000000000F;
 const uint64_t CLOSURE_MD_MASK  = 0x000000000000000F;
+const uint64_t APPEND_MD_MASK   = 0x000000000000000F;
 
 
 const uint64_t ERR_COMP_NOT_NUM     = 1;
@@ -93,6 +96,31 @@ uint64_t* FROM_S;
 uint64_t* FROM_E;
 uint64_t* TO_S;
 uint64_t* TO_E;
+
+
+SNAKEVAL append_block(SNAKEVAL heap_item) {
+  if ((heap_item & HEAP_TAG_MASK) == HEAP_TAG) {
+    SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
+    if ((addr[0] & APPEND_MD_MASK) == APPEND_MD) {
+      return BOOL_TRUE;
+    }
+  }
+  return BOOL_FALSE;
+}
+
+
+SNAKEVAL append_or_dict_block(SNAKEVAL heap_item) {
+  if ((heap_item & HEAP_TAG_MASK) == HEAP_TAG) {
+    SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
+    if ((addr[0] & APPEND_MD_MASK) == APPEND_MD) {
+      return BOOL_TRUE;
+    }
+    else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
+      return BOOL_TRUE;
+    }
+  }
+  return BOOL_FALSE;
+}
 
 
 // Returns the index (not as a snakevalue). Calls on error if invalid index
@@ -142,16 +170,72 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
       error(ERR_DICT_GET_NOT_STR, index);
     }
     int len = (int)addr[1];
-    for (int i = 2; i < len; i = i + 2) {
-      if (equal(index, addr[i]) == BOOL_TRUE) {
+    for (int i = 2; i < (len + 2); i = i + 2) {
+      // if we reach an append block, recur on the append block
+      if (append_block(addr[i]) == BOOL_TRUE) {
+        return getItem(addr[i], index);
+      }
+      // not in append block, so just check if equal
+      else if (equal(index, addr[i]) == BOOL_TRUE) {
         return addr[i + 1];
       }
     }
     error(ERR_KEY_MISSING, index);
   }
+
+  else if ((addr[0] & APPEND_MD_MASK) == APPEND_MD) {
+    if ((index & HEAP_TAG_MASK) != HEAP_TAG) {
+      // TODO: MAKE NEW ERROR CODE
+      error(ERR_DICT_GET_NOT_STR, index);
+    }
+    SNAKEVAL* index_addr = (SNAKEVAL*)(index - HEAP_TAG);
+    if ((index_addr[0] & STRING_MD_MASK) != STRING_MD) {
+      error(ERR_DICT_GET_NOT_STR, index);
+    }
+    int len = (int)addr[1];
+    for (int i = 2; i < (len + 2); i = i + 2) {
+      // if we reach an append block, recur on the append block
+      if (append_block(addr[i]) == BOOL_TRUE) {
+        return getItem(addr[i], index);
+      }
+      // not in append block, so just check if equal
+      else if (equal(index, addr[i]) == BOOL_TRUE) {
+        return addr[i + 1];
+      }
+    }
+    error(ERR_KEY_MISSING, index);
+  }
+
   else {
     error(ERR_GET_NOT_TUPLE, heap_item);
   }
+}
+
+typedef struct {
+  SNAKEVAL key;
+  SNAKEVAL value;
+} SnakeEntry;
+
+SNAKEVAL create_dictionary(SnakeEntry entry, int num_entries) {
+  int total_blocks = num_entries * 2;
+  int padding_blocks;
+  if (total_blocks % 2 == 0) {
+    padding_blocks = 1;
+  }
+  else {
+    padding_blocks = 0;
+  }
+  int meta_blocks = 3 + padding_blocks;
+  SNAKEVAL* snake_string = malloc(meta_blocks * sizeof(SNAKEVAL) + total_blocks * sizeof(SNAKEVAL));
+  if (!snake_string) { perror("Not enough space for malloc!"); exit(1); }
+  snake_string[0] = APPEND_MD;
+  snake_string[1] = num_entries * 2;
+  snake_string[2] = entry.key;
+  snake_string[3] = entry.value;
+  snake_string[4] = NIL;
+
+  uint64_t new_addr =  (uint64_t)snake_string | HEAP_TAG;
+  return new_addr;
 }
 
 SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) {
@@ -179,13 +263,24 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) {
       error(ERR_KEY_NOT_STR, index);
     }
     int len = (int)addr[1];
-    for (int i = 2; i < len; i = i + 2) {
-      if (equal(index, addr[i]) == BOOL_TRUE) {
+    for (int i = 2; i < (len + 2); i++) {
+      // if we reach an append block, recur on the append block
+      if (append_block(addr[i]) == BOOL_TRUE) {
+        return setItem(addr[i], index, new_value);
+      }
+      // not in append block, so just check if equal
+       if (equal(index, addr[i]) == BOOL_TRUE) {
         addr[i + 1] = new_value;
         return new_value;
       }
+      i++;
     }
-    // WE NEED TO MAKE A NEW DICTIONARY 
+    // create a new dictionary and make the append_block point to the new dictionary
+    SnakeEntry entry = {index, new_value};
+    SNAKEVAL new_dict = create_dictionary(entry, 1);   
+    addr[1] = len + 1;
+    addr[len + 2] = new_dict;
+    return getItem(heap_item, index);
   }
   else {
     error(ERR_GET_NOT_TUPLE, heap_item);
@@ -241,19 +336,40 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
     if ((val1 & HEAP_TAG_MASK) == HEAP_TAG && (val2 & HEAP_TAG_MASK) == HEAP_TAG) {
       uint64_t *heap1 = (uint64_t*)(val1 - HEAP_TAG);
       uint64_t *heap2 = (uint64_t*)(val2 - HEAP_TAG);
-      if (heap1[0] != heap2[0]) { ans = BOOL_FALSE; break; }
-      if (heap1[1] != heap2[1]) { ans = BOOL_FALSE; break; }
-      int len_actual = heap1[1] / 2;
-      // the dictionary size is the # of keys (not the # of things stored in the heap 
-      if ((heap1[0] & DICT_MD_MASK) == DICT_MD) { len_actual = len_actual * 2; }
+      int len_actual = heap1[1];
+      int in_dict = 1;
+      if (!((append_or_dict_block(val1) == BOOL_TRUE) && (append_or_dict_block(val2) == BOOL_TRUE))) {
+        // printf("estoy aqui!\n");
+        if (heap1[0] != heap2[0]) { ans = BOOL_FALSE; break; }
+        if (heap1[1] != heap2[1]) { ans = BOOL_FALSE; break; }
+        len_actual = heap1[1] / 2;
+        in_dict = 0;
+      }
+      // the dictionary size is the # of keys (not the # of things stored in the heap
       size = ensure_cache(&cache, last, size, len_actual);
       if (size == 0) {
         free(cache);
         return BOOL_FALSE;
       }
+
+      // store the number of indexes already look at (subtract if in append_block)
+      int heap1_len = 0; 
+      int heap2_len = 0; 
       for (int i = 2; i <= len_actual + 1; i++) {
-        cache[last].left = heap1[i];
-        cache[last].right = heap2[i];
+        if (append_block(heap1[i]) == BOOL_TRUE) {
+          heap1 = (uint64_t*)(heap1[i] - HEAP_TAG);
+          heap1_len = i + heap1_len - 2; 
+        }
+        if (append_block(heap2[i]) == BOOL_TRUE) {
+          heap2 = (uint64_t*)(heap2[i] - HEAP_TAG);
+          heap2_len = i + heap2_len - 2; 
+        }
+        // printf("printing dict elements: \n");
+        // print(heap1[i - heap1_len]);
+        // print(heap2[i - heap2_len]);
+
+        cache[last].left = heap1[i - heap1_len];
+        cache[last].right = heap2[i - heap1_len];
         last++;
       }
       continue;
@@ -270,9 +386,9 @@ uint64_t tupleCounter = 0;
 char* heap_item_tostring(SNAKEVAL *addr) {
   char string[512];
 
-  string[0] = '~';
-  string[1] = '\0';
-  size_t idx = 1;
+  // string[0] = '~';
+  // string[0] = '\0';
+  size_t idx = 0;
 
 
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
@@ -297,12 +413,18 @@ char* heap_item_tostring(SNAKEVAL *addr) {
     idx += snprintf(string + idx, sizeof(string) - idx,
     "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
 }
-  else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
+  else if (((addr[0] & DICT_MD_MASK) == DICT_MD)) {
     int len = (int)addr[1];
     idx += snprintf(string + idx, sizeof(string) - idx, "{");
 
     for (int i = 2; i <= len + 1; i = i + 2) {
       if (i > 2) idx += snprintf(string + idx, sizeof(string) - idx, ", ");
+      if (append_block(addr[i]) == BOOL_TRUE) {
+        char *append_dict = toCString(addr[i]);
+        idx += snprintf(string + idx, sizeof(string) - idx, "%s", append_dict);
+        free(append_dict);
+        break;
+      }
       char *key = toCString(addr[i]);
       char *value = toCString(addr[i + 1]);
       idx += snprintf(string + idx, sizeof(string) - idx, "%s: %s", key, value);
@@ -321,13 +443,33 @@ char* heap_item_tostring(SNAKEVAL *addr) {
       free(ch);
     }
   }
+
+  else if (((addr[0] & DICT_MD_MASK) == APPEND_MD)) {
+    int len = (int)addr[1];
+
+    for (int i = 2; i <= len + 1; i = i + 2) {
+      if (i > 2) idx += snprintf(string + idx, sizeof(string) - idx, ", ");
+      if (append_block(addr[i]) == BOOL_TRUE) {
+        char *append_dict = toCString(addr[i]);
+        idx += snprintf(string + idx, sizeof(string) - idx, "%s", append_dict);
+        free(append_dict);
+        break;
+      }
+      char *key = toCString(addr[i]);
+      char *value = toCString(addr[i + 1]);
+      idx += snprintf(string + idx, sizeof(string) - idx, "%s: %s", key, value);
+      free(key);
+      free(value);
+    }
+    if (len == 1) idx += snprintf(string + idx, sizeof(string) - idx, ",");
+  }
   else {
     idx += snprintf(string + idx, sizeof(string) - idx, "Unknown heap value: %#018llx", *addr);
   }
 
   if (idx < sizeof(string) - 2) {
-    string[idx++] = '~';
-    string[idx] = '\0';
+    // string[idx++] = '~';
+    // string[idx] = '\0';
   }
   char *buffer = malloc(idx + 1);
   if (buffer != NULL) {

@@ -2396,71 +2396,12 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let compiled_index = compile_imm index current_env in
       let arguments = [compiled_tuple; compiled_index] in
       native_call (Label "?getItem") arguments
-  | CSetItem (tuple, index, _, tag) ->
-      let i_too_small_label, i_too_big_label, expected_tuple_label =
-        match e with
-        | CSetItem _ -> (err_set_low_index, err_set_high_index, err_set_not_tuple)
-        | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
-      in
-      let compile_tuple = compile_imm tuple current_env in
-      let compile_index = compile_imm index current_env in
-      let tuple_validation_instr =
-        [IMov (Reg RSI, compile_tuple); ILineComment "checking if tuple"]
-        @ compile_cexpr (CPrim1 (IsTuple, tuple, tag)) overall_env current_env num_args is_tail
-        @ [ IMov (Reg R11, const_false);
-            ICmp (Reg RAX, Reg R11);
-            IJe (Label expected_tuple_label);
-            ILineComment "checking if tuple is nil";
-            IMov (Reg RAX, compile_tuple);
-            ISub (Reg RAX, HexConst nil_tag);
-            IMov (Reg R11, HexConst nil_address);
-            ICmp (Reg RAX, Reg R11);
-            IJe (Label err_nil_deref);
-            IMov (Reg RSI, compile_index);
-            ILineComment "checking if index is number";
-            IMov (Reg RSI, compile_index) ]
-        @ compile_cexpr (CPrim1 (IsNum, index, tag)) overall_env current_env num_args is_tail
-        @ [ IMov (Reg R11, const_false);
-            ICmp (Reg RAX, Reg R11);
-            IJe (Label err_index_not_num);
-            ILineComment "checking if index is too small" ]
-        @ compile_cexpr
-            (CPrim2 (Less, index, ImmNum (0L, tag), tag))
-            overall_env current_env num_args is_tail
-        @ [ IMov (Reg R11, const_true);
-            IMov (Reg RSI, compile_index);
-            ICmp (Reg RAX, Reg R11);
-            IJe (Label i_too_small_label);
-            ILineComment "checking if index too big";
-            ILineComment "getting list size";
-            IMov (Reg RAX, compile_tuple);
-            ISub (Reg RAX, HexConst heap_tag);
-            (* SIZE is now SNAKE_VAL (so twice the actual size) *)
-            IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, RAX)));
-            IShr (Reg RAX, Const 1L);
-            IMov (Reg R11, compile_index);
-            IShr (Reg R11, Const 1L);
-            ICmp (Reg RAX, Reg R11);
-            IJle (Label i_too_big_label) ]
-      in
-      let tuple_access_instr =
-        match e with
-        | CSetItem (_, _, new_val, _) ->
-            let compile_new_val = compile_imm new_val current_env in
-            [ ILineComment "mutating tuple at index";
-              IMov (Reg RAX, compile_tuple);
-              IMov (Reg RDX, compile_new_val);
-              ISub (Reg RAX, HexConst heap_tag);
-              IMov (Reg R11, compile_index);
-              IShr (Reg R11, Const 1L);
-              (* add one because of the meta data block *)
-              IAdd (Reg R11, Const 1L);
-              IMov (RegOffsetReg (RAX, R11, word_size, word_size), Reg RDX);
-              IAdd (Reg RAX, HexConst tuple_md);
-              IMov (Reg RAX, Reg RDX) ]
-        | _ -> raise (InternalCompilerError "Can only have CGetItem or CSetItem here")
-      in
-      tuple_validation_instr @ tuple_access_instr
+  | CSetItem (tuple, index, new_val, tag) ->
+      let compiled_tuple = compile_imm tuple current_env in
+      let compiled_index = compile_imm index current_env in
+      let compiled_new_val = compile_imm new_val current_env in
+      let arguments = [compiled_tuple; compiled_index; compiled_new_val] in
+      native_call (Label "?setItem") arguments
 
 (* Compiles an immediate expression into an arg. 
   Throws an InternalCompilerError if the id is not found in the given environment. *)
@@ -2563,6 +2504,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
      extern ?equal\n\
      extern ?toString\n\
      extern ?getItem\n\
+     extern ?setItem\n\
      extern ?try_gc\n\
      extern ?naive_print_heap\n\
      extern ?HEAP\n\
