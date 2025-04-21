@@ -992,6 +992,9 @@ let temp_suite =
             z) in print(foo(4)); bar(6)"
            "" "5\n7" *)
          (* tvg "decl_with_blank1" "def foo(_): print(1)\n foo(nil)" "" "1\n1"; *)
+         t "str1" "~hello world~" "" "~hello world~";
+         t "str2" "(~hello world~,)" "" "(~hello world~,)";
+
          t "concat1" "~hello ~ @ ~world~" "" "~hello world~";
          t "concat2" "~my name ~ @ ~is~ @ ~ amanda~ @ ~ hiiiiii~" "" "~my name is amanda hiiiiii~";
          t "keys1" "keys({~hi~: 1, ~hello~: 2})" "" "(~hi~, ~hello~)";

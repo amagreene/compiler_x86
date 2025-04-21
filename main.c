@@ -511,7 +511,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
       for (int i = 2; i <= len + 1; i++) {
         if (i > 2) idx += snprintf(string + idx, sizeof(string) - idx, ", ");
         char* item = toCString(addr[i]);
-        idx += snprintf(string + idx, sizeof(string) - idx, "%s", item);
+        idx += snprintf(string + idx, sizeof(string) - idx, "~%s~", item);
         free(item);
       }
       if (len == 1) idx += snprintf(string + idx, sizeof(string) - idx, ",");
