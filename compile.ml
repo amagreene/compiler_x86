@@ -2415,7 +2415,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       let compiled_tuple = compile_imm tuple current_env in
       let compiled_index = compile_imm index current_env in
       let compiled_new_val = compile_imm new_val current_env in
-      let arguments = [compiled_tuple; compiled_index; compiled_new_val] in
+      let arguments = [compiled_tuple; compiled_index; compiled_new_val; compiled_tuple] in
       native_call (Label "?setItem") arguments
 
 (* Compiles an immediate expression into an arg. 

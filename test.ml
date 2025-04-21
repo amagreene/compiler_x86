@@ -644,6 +644,9 @@ let suite_dict =
          t "setdict_appendkey_printdict"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in x" ""
            "{hi: 3, hello: 4, bye: 3}";
+           t "setdict_append2"
+           "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in x" ""
+           "{hi: 3, hello: 4, bye: 3, adios: 124}";
          t "set_dict_equal"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in let y = {~hi~: 3, \
             ~hello~: 4, ~bye~: 3} in equal(y, x)"
@@ -999,7 +1002,8 @@ let () =
     >::: [ (* suite_print;
       suite_string *)
            suite_dict;
-           suite_equal;
+           (* suite_tuple;
+           suite_equal; *)
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

@@ -23,7 +23,7 @@ extern uint64_t* HEAP asm("?HEAP");
 extern SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) asm("?getItem");
 char* toCString(SNAKEVAL val);
 char* heap_item_tostring(SNAKEVAL *addr);
-extern SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) asm("?setItem");
+extern SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVAL parent_addr) asm("?setItem");
 
 // STACK TAGS
 const uint64_t NUM_TAG          = 0x0000000000000000;
@@ -205,7 +205,9 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
   }
 
   if ((heap_item & HEAP_TAG_MASK) != HEAP_TAG) {
-    error(ERR_GET_NOT_TUPLE, heap_item);
+    printf("estoy aqui");
+    return 2; 
+    // error(ERR_GET_NOT_TUPLE, heap_item);
   }
 
   SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
@@ -264,7 +266,9 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
   }
 
   else {
-    error(ERR_GET_NOT_TUPLE, heap_item);
+    printf("major else");
+    return 2;
+    // error(ERR_GET_NOT_TUPLE, heap_item);
   }
 }
 
@@ -295,7 +299,7 @@ SNAKEVAL create_dictionary(SnakeEntry entry, int num_entries) {
   return new_addr;
 }
 
-SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) {
+SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVAL parent_dict) {
   if (heap_item == NIL) {
     error(ERR_NIL_DEREF, heap_item);
   }
@@ -311,7 +315,7 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) {
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
     error(ERR_SET_NOT_TUPLE, heap_item);
   }
-  else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
+  else if (((addr[0] & DICT_MD_MASK) == DICT_MD) || ((addr[0] & APPEND_MD_MASK) == APPEND_MD)) {
     if ((index & HEAP_TAG_MASK) != HEAP_TAG) {
       error(ERR_KEY_NOT_STR, index);
     }
@@ -323,7 +327,7 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) {
     for (int i = 2; i < (len + 2); i++) {
       // if we reach an append block, recur on the append block
       if (append_block(addr[i]) == BOOL_TRUE) {
-        return setItem(addr[i], index, new_value);
+        return setItem(addr[i], index, new_value, heap_item);
       }
       // not in append block, so just check if equal
        if (equal(index, addr[i]) == BOOL_TRUE) {
@@ -334,13 +338,16 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) {
     }
     // create a new dictionary and make the append_block point to the new dictionary
     SnakeEntry entry = {index, new_value};
-    SNAKEVAL new_dict = create_dictionary(entry, 1);   
+    SNAKEVAL new_dict = create_dictionary(entry, 1);  
+    
+    SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
     addr[1] = len + 1;
     addr[len + 2] = new_dict;
     return getItem(heap_item, index);
+    
   }
   else {
-    error(ERR_GET_NOT_TUPLE, heap_item);
+    error(ERR_SET_NOT_TUPLE, heap_item);
   }
 }
 

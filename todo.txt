@@ -2,7 +2,6 @@ TODO:
    19. Make garbage collection work with new tag values for stuff 
    20. Add more thorough tests for stuff
    21. Make presentation for Wednesday 
-   22. Throw error if key already in dict
 
 -----------------------------------------------------------------------------------------------------------
 In Progress: 
@@ -10,9 +9,8 @@ In Progress:
 Amanda: 
    18. Implement GetKeys
   
-Maya:
-   12. Make CGetItem work for dictionaries and strings
-   14. Implement CSetItem for dictionary  
+Maya: 
+   2. Throw error if key already in dict
 
 -----------------------------------------------------------------------------------------------------------
 Need to Test:
@@ -39,5 +37,5 @@ Finished:
         13. Implement Length 
         16. Implenment IntToString 
         15. Implement StringToInt 
-
-
+        12. Make CGetItem work for dictionaries and strings
+        14. Implement CSetItem for dictionary 
