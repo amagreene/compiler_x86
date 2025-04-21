@@ -511,7 +511,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
       for (int i = 2; i <= len + 1; i++) {
         if (i > 2) idx += snprintf(string + idx, sizeof(string) - idx, ", ");
         char* item = toCString(addr[i]);
-        idx += snprintf(string + idx, sizeof(string) - idx, "~%s~", item);
+        idx += snprintf(string + idx, sizeof(string) - idx, "%s", item);
         free(item);
       }
       if (len == 1) idx += snprintf(string + idx, sizeof(string) - idx, ",");
@@ -546,11 +546,13 @@ char* heap_item_tostring(SNAKEVAL *addr) {
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
     int len = (int)addr[1]/2;
+    idx += snprintf(string + idx, sizeof(string) - idx, "%s", "~");
     for (int i = 2; i < len + 2; i++) {
       char *ch = toCString(addr[i]);
       idx += snprintf(string + idx, sizeof(string) - idx, "%s", ch);
       free(ch);
     }
+    idx += snprintf(string + idx, sizeof(string) - idx, "%s", "~");
   }
 
   else if (((addr[0] & DICT_MD_MASK) == APPEND_MD)) {
@@ -588,12 +590,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
 
 void printHelp(FILE *out, SNAKEVAL val) {
   char* string = toCString(val);
-  if (untagString(val) != NIL) {
-      fprintf(out, "~%s~", string);
-  }
-  else {
-    fprintf(out, "%s", string);
-  }
+  fprintf(out, "%s", string);
   free(string);
 }
 
@@ -604,6 +601,10 @@ then creates a SNAKE-string of the string metadata block, length of the string, 
 string contents itself (made of tagged SNAKE characters).
 */
 SNAKEVAL toSnakeString(SNAKEVAL val) {  
+  // if the val is already a SNAKE-string, return it
+  if (untagString(val) != NIL) {
+    return val;
+  }
   char* raw_string = toCString(val);
   int length = strlen(raw_string);
   SNAKEVAL* snake_string = malloc(sizeof(SNAKEVAL) * (2 + length));
@@ -805,7 +806,6 @@ SNAKEVAL print(SNAKEVAL val) {
 }
 
 void error(uint64_t code, SNAKEVAL val) {
-  printf("MEOW");
   switch (code) {
   case ERR_COMP_NOT_NUM:
     fprintf(stderr, "Error: comparison expected a number, got "); printHelp(stderr, val);

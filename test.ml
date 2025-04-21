@@ -164,6 +164,7 @@ let suite_equal =
          tvg "equal_true_false" "equal(true, false)" "" "false";
          tvg "equal_diff_num" "equal(1, 3)" "" "false";
          tvg "equal_sam_num" "equal(2, 2)" "" "true";
+         (* tuple equality *)
          tvg "equal_nils" "equal((), ())" "" "true";
          tvg "equal_nil_and_num" "equal((), 2)" "" "false";
          tvg "equal_list_1_elem" "equal((1,), (1,))" "" "true";
@@ -174,7 +175,10 @@ let suite_equal =
          tvg "equal_list_with_lists" "equal((1, (3, 4)), (1, (3, 4)))" "" "true";
          tvg "equal_list_with_diff_lists" "equal((1, (3, 5)), (1, (3, 4)))" "" "false";
          tvg "equal_cyclic_lists"
-           "let t = (3, 1, 2) in let y = (t, 1, 2) in let _ = t[0] := y in equal(y, t)" "" "true" ]
+           "let t = (3, 1, 2) in let y = (t, 1, 2) in let _ = t[0] := y in equal(y, t)" "" "true";
+         (* string equality *)
+         t "equal_str_true" "equal(~hi~, ~hi~)" "" "true";
+         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false" ]
 ;;
 
 let suite_print =
@@ -436,7 +440,11 @@ let suite_tuple =
          t "tuple_eq_cycle"
            "let x = (1, nil) in let y = (1, 1, nil) in x[1] := x; y[2] := y; equal(x, y)" "" "false";
          (* test that tuple evaluation order is left to right *)
-         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)" ]
+         t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)";
+         (* length of tuple *)
+         t "length_tuple0" "(,)" "" "0";
+         t "length_tuple1" "(1,)" "" "1";
+         t "length_tuple5" "(1, 2, 3, 4, 5)" "" "5" ]
 ;;
 
 (* Only about half of these tests work with garbage collection *)
@@ -589,17 +597,18 @@ let suite_string =
          t "length_empty" "length(~~)" "" "0";
          t "length_w_var" "let y = ~hola~ in let x = ~hi <y>~ in length(~privet <x> ciao~)" "" "19";
          (* printing strings *)
+         t "print_string" "~hello world~" "" "~hello world~";
+         t "print_string_in_tuple" "(~hello world~,)" "" "(~hello world~,)";
+         t "print_num" "~123409~" "" "~123409~";
+         t "print_long_string" "~hi my name is maya and i like pie wowowowowoowowowowowowowowow~" ""
+           "~hi my name is maya and i like pie wowowowowoowowowowowowowowow~";
+         (* format strings *)
+         t "print_var_basic" "let x = ~hi~ in ~<x>~" "" "~hi~";
          t "print_var" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
            "~privet hi hola ciao~";
-         t "print_basic" "~hi~" "" "~hi~";
-         t "print_num" "~123409~" "" "~123409~";
-         t "print_Var_basic" "let x = ~hi~ in ~<x>~" "" "~hi~";
          t "print_var_more_complex" "let x = ~hi~ in ~privet <x> ciao~" "" "~privet hi ciao~";
          t "print_var_complex" "let y = ~hola~ in let x = ~hi <y>~ in ~privet <x> ciao~" ""
            "~privet hi hola ciao~";
-         t "print_long" "~hi my name is maya and i like pie~" "" "~hi my name is maya and i like pie~";
-         t "equal_str_true" "equal(~hi~, ~hi~)" "" "true";
-         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false";
          t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
          t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false";
          (* toString *)
@@ -610,48 +619,60 @@ let suite_string =
          t "tostring_tup0" "toString(())" "" "~()~";
          t "tostring_tup1" "toString((1,))" "" "~(1,)~";
          t "tostring_tup2" "toString((1, 2))" "" "~(1, 2)~";
-         t "tostring_string" "toString(~hello~)" "" "~hello~" 
-         ]
+         t "tostring_string" "toString(~hello~)" "" "~hello~";
+         t "concat1" "~hello ~ @ ~world~" "" "~hello world~";
+         t "concat2" "~my name ~ @ ~is~ @ ~ amanda~ @ ~ hiiiiii~" "" "~my name is amanda hiiiiii~"
+       ]
 ;;
 
 let suite_dict =
   "suite_dict"
-  >::: [ (* t "print_dict_empty" "{}" "" "{}"; *)
-         t "print_dict" "{~hi~: 3, ~hello~: 4}" "" "{hi: 3, hello: 4}";
-         t "print_dict_long" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000}" ""
-           "{hi: 3, hello: 4, bye: 5, goodbye: 1000}";
-         t "print_dict_really_long"
-           "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000, ~adios~: 123, ~hola~: 232}" ""
-           "{hi: 3, hello: 4, bye: 5, goodbye: 1000, adios: 123, hola: 232}";
-         t "lenth_dict_basic" "let x = {~hi~: 3, ~hello~: 4} in length(x)" "" "2";
-         t "print_dict_w_var" "let y = ~hi~ in let x = {~<y>~: 3, ~hello~: 4} in x" ""
-           "{hi: 3, hello: 4}";
-         t "get_val" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~]" "" "3";
+  >::: [ (* creating a dictionary *)
+         terr "invalid_dict" "{~hi~: 3, ~hi~: 5}" ""
+           "dictionary contains duplicate keys of value: ~hi~";
+         t "dict_empty" "{}" "" "{}";
+         t "dict_len_2" "{~hi~: 3, ~hello~: 4}" "" "{~hi~: 3, ~hello~: 4}";
+         t "dict_len_4" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000}" ""
+           "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000}";
+         t "dict_len_7"
+           "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000, ~adios~: 123, ~hola~: 232, ~nihao~: \
+            -5}"
+           ""
+           "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000, ~adios~: 123, ~hola~: 232, ~nihao~: \
+            -5}";
+         (* length of dictionary *)
+         t "length_dict_basic" "let x = {~hi~: 3, ~hello~: 4} in length(x)" "" "2";
+         (* using keys to access dictionary values *)
+         t "get_val_in_dict" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~]" "" "3";
          terr "err_key_missing" "let x = {~hi~: 3, ~hello~: 4} in x[~bye~]" ""
            "key missing in dictionary, got key: ~bye~";
          terr "err_key_invalid" "let x = {~hi~: 3, ~hello~: 4} in x[123]" ""
-           "index for accessing a dictionary value not a string. Got: 123"; 
-         terr "invalid_dict" "{~hi~: 3, ~hi~: 5}" "" "dictionary contains duplicate keys of value: ~hi~";
-         t "setdict_0key" "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hi~] := 1 in x" ""
-           "{hi: 1, hello: 4}";
+           "index for accessing a dictionary value not a string. Got: 123";
+         t "dict_key_format_str" "let y = ~hi~ in let x = {~<y>~: 3, ~hello~: 4} in x" ""
+           "{~hi~: 3, ~hello~: 4}";
+         (* mutate dictionary *)
+         t "setdict_0key" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~] := 1; x" "" "{~hi~: 1, ~hello~: 4}";
          t "setdict_return_val0"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hi~] := 1 in value0" "" "1";
          t "setdict_1key" "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hello~] := 1 in x" ""
-           "{hi: 3, hello: 1}";
+           "{~hi~: 3, ~hello~: 1}";
          t "setdict_return_val"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hello~] := 1 in value0" "" "1";
          t "setdict_appendkey"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in value0" "" "3";
          t "setdict_appendkey_printdict"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in x" ""
-           "{hi: 3, hello: 4, bye: 3}";
-           t "setdict_append2"
-           "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in x" ""
-           "{hi: 3, hello: 4, bye: 3, adios: 124}";
-         t "set_dict_equal"
+           "{~hi~: 3, ~hello~: 4, ~bye~: 3}";
+         t "setdict_append2"
+           "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in \
+            x"
+           "" "{~hi~: 3, ~hello~: 4, ~bye~: 3, ~adios~: 124}";
+         t "setdict_equal"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in let y = {~hi~: 3, \
             ~hello~: 4, ~bye~: 3} in equal(y, x)"
-           "" "true" ]
+           "" "true";
+         (* list keys in dict *)
+         t "keys1" "keys({~hi~: 1, ~hello~: 2})" "" "(~hi~, ~hello~)" ]
 ;;
 
 let suite_prim1 =
@@ -981,8 +1002,8 @@ let suite_function =
          terr "toint_string_err1" "toInt(~hello~)" "" "toInt expected numeric string, got ~hello~";
          terr "toint_string_err2" "toInt(~456h0~)" "" "toInt expected numeric string, got ~456h0~";
          terr "toint_non_string1" "toInt(false)" "" "toInt expected numeric string, got false";
-         terr "toint_non_string2" "toInt((1, 2, 3))" "" "toInt expected numeric string, got (1, 2, 3)";
-      ]
+         terr "toint_non_string2" "toInt((1, 2, 3))" ""
+           "toInt expected numeric string, got (1, 2, 3)" ]
 ;;
 
 let temp_suite =
@@ -991,14 +1012,7 @@ let temp_suite =
            "let foo = (lambda (j): let y = j + 1 in y) in let bar = (lambda (x): let z = 1 + x in \
             z) in print(foo(4)); bar(6)"
            "" "5\n7" *)
-         (* tvg "decl_with_blank1" "def foo(_): print(1)\n foo(nil)" "" "1\n1"; *)
-         t "str1" "~hello world~" "" "~hello world~";
-         t "str2" "(~hello world~,)" "" "(~hello world~,)";
-
-         t "concat1" "~hello ~ @ ~world~" "" "~hello world~";
-         t "concat2" "~my name ~ @ ~is~ @ ~ amanda~ @ ~ hiiiiii~" "" "~my name is amanda hiiiiii~";
-         t "keys1" "keys({~hi~: 1, ~hello~: 2})" "" "(~hi~, ~hello~)";
-          ]
+         (* tvg "decl_with_blank1" "def foo(_): print(1)\n foo(nil)" "" "1\n1"; *) ]
 ;;
 
 let () =
@@ -1006,7 +1020,8 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-      suite_string
+           suite_dict;
+           suite_string
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

@@ -16,6 +16,8 @@ Need to Test:
 
 - StringConcat
 - toInt (edge cases with really big numbers)
+- dict equality
+- dict with keys of different types (proper error)
 
 -----------------------------------------------------------------------------------------------------------
 Finished: 
