@@ -628,7 +628,7 @@ let suite_dict =
            "{hi: 3, hello: 4}";
          t "get_val" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~]" "" "3";
          terr "err_key_missing" "let x = {~hi~: 3, ~hello~: 4} in x[~bye~]" ""
-           "key missing in dictionary, got key: bye";
+           "key missing in dictionary, got key: ~bye~";
          terr "err_key_invalid" "let x = {~hi~: 3, ~hello~: 4} in x[123]" ""
            "index for accessing a dictionary value not a string. Got: 123";
          t "setdict_0key" "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hi~] := 1 in x" ""

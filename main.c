@@ -139,7 +139,7 @@ SNAKEVAL *untagString(SNAKEVAL val) {
       return addr;
     }
   }
-  return NIL;
+  return (SNAKEVAL *)NIL;
 }
 
 
@@ -426,7 +426,7 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
         // print(heap2[i - heap2_len]);
 
         cache[last].left = heap1[i - heap1_len];
-        cache[last].right = heap2[i - heap1_len];
+        cache[last].right = heap2[i - heap2_len];
         last++;
       }
       continue;
@@ -649,7 +649,7 @@ SNAKEVAL concatString(SNAKEVAL val1, SNAKEVAL val2) {
   int result_len = len1 + len2;
 
   SNAKEVAL *result = malloc(sizeof(SNAKEVAL) * (result_len + 3));
-  if (!result) { error(ERR_OUT_OF_MEMORY, str1); }
+  if (!result) { error(ERR_OUT_OF_MEMORY, val1); }
 
   result[0] = STRING_MD;
   result[1] = result_len * 2;
