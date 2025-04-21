@@ -12,14 +12,17 @@ extern void error(uint64_t code, SNAKEVAL val) asm("?error");
 extern SNAKEVAL set_stack_bottom(uint64_t* stack_bottom) asm("?set_stack_bottom");
 extern SNAKEVAL print(SNAKEVAL val) asm("?print");
 extern SNAKEVAL toSnakeString(SNAKEVAL val) asm("?toString");
-extern char* toCString(SNAKEVAL val);
+extern SNAKEVAL toSnakeInt(SNAKEVAL val) asm("?toInt");
 extern SNAKEVAL input() asm("?input");
 extern SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) asm("?print_stack");
 extern SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) asm("?equal");
+extern SNAKEVAL concatString(SNAKEVAL str1, SNAKEVAL str2) asm("?concat");
 extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* first_frame, uint64_t* stack_top) asm("?try_gc");
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
 extern SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) asm("?getItem");
+char* toCString(SNAKEVAL val);
+char* heap_item_tostring(SNAKEVAL *addr);
 extern SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value) asm("?setItem");
 
 // STACK TAGS
@@ -80,6 +83,8 @@ const uint64_t ERR_FIND_NOT_DICT    = 22;
 const uint64_t ERR_NOT_HEAP_ITEM    = 23;
 const uint64_t ERR_SUB_FORMAT_STR   = 24;
 const uint64_t ERR_DICT_GET_NOT_STR = 25;
+const uint64_t ERR_TO_INT           = 26;
+const uint64_t ERR_CONCAT_NOT_STR   = 27;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -123,6 +128,60 @@ SNAKEVAL append_or_dict_block(SNAKEVAL heap_item) {
 }
 
 
+/*
+If the given SNAKEVAL represents a string heap item, return the address to the item on the heap.
+Returns NIL if not given a string heap item, otherwise returns the address of the SNAKE-string.
+*/
+SNAKEVAL *untagString(SNAKEVAL val) {
+  if (((val & HEAP_TAG_MASK) == HEAP_TAG)) {
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);
+    if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
+      return addr;
+    }
+  }
+  return NIL;
+}
+
+
+/*
+Create C-string representation of a SNAKEVAL 
+*/
+char* toCString(SNAKEVAL val) {  
+  char string[512];
+  string[0] = '\0';
+
+  if (val == NIL) {
+    snprintf(string, sizeof(string), "nil");
+  }
+  else if((val & NUM_TAG_MASK) == NUM_TAG) {
+    snprintf(string, sizeof(string), "%ld", ((int64_t)val) >> 1);
+  }
+  else if(val == BOOL_TRUE) {
+    snprintf(string, sizeof(string), "true");
+  }
+  else if(val == BOOL_FALSE) {
+    snprintf(string, sizeof(string), "false");
+  }
+  else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
+    int ascii_val = val >> 4;
+    char character = (char)ascii_val;
+    snprintf(string, sizeof(string), "%c", character);
+  }
+  else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);  // clear tag bits
+    return heap_item_tostring(addr);  // already allocates a buffer
+  }
+  else {
+    snprintf(string, sizeof(string), "Unknown value: %#018llx", val);
+  }
+  char *buffer = malloc(strlen(string) + 1);
+  if (buffer != NULL) {
+    strcpy(buffer, string);
+  }
+  return buffer;
+}
+
+
 // Returns the index (not as a snakevalue). Calls on error if invalid index
 int get_index_int(SNAKEVAL index, SNAKEVAL length) {
   if ((index & NUM_TAG_MASK) != NUM_TAG) {
@@ -136,9 +195,7 @@ int get_index_int(SNAKEVAL index, SNAKEVAL length) {
   else if (new_index >= new_length) {
     error(ERR_GET_HIGH_INDEX, index);
   }
-  else {
-    return new_index + 2;
-  }
+  return new_index + 2;
 }
 
 SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
@@ -383,13 +440,13 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
 
 uint64_t tupleCounter = 0;
 
+/*
+Create the C-string representation of a SNAKEVAL heap item.
+*/
 char* heap_item_tostring(SNAKEVAL *addr) {
   char string[512];
-
-  // string[0] = '~';
-  // string[0] = '\0';
+  string[0] = '\0';
   size_t idx = 0;
-
 
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
     // Check whether we've visited this tuple already
@@ -411,7 +468,7 @@ char* heap_item_tostring(SNAKEVAL *addr) {
   }
   else if ((addr[0] & CLOSURE_MD_MASK) == CLOSURE_MD) {
     idx += snprintf(string + idx, sizeof(string) - idx,
-    "<function: arity %llu, free vars %llu>", addr[1] / 2, addr[3] / 2);
+    "<function: arity %lu, free vars %lu>", addr[1] / 2, addr[3] / 2);
 }
   else if (((addr[0] & DICT_MD_MASK) == DICT_MD)) {
     int len = (int)addr[1];
@@ -464,12 +521,11 @@ char* heap_item_tostring(SNAKEVAL *addr) {
     if (len == 1) idx += snprintf(string + idx, sizeof(string) - idx, ",");
   }
   else {
-    idx += snprintf(string + idx, sizeof(string) - idx, "Unknown heap value: %#018llx", *addr);
+    idx += snprintf(string + idx, sizeof(string) - idx, "Unknown heap value: %#018lx", *addr);
   }
 
   if (idx < sizeof(string) - 2) {
-    // string[idx++] = '~';
-    // string[idx] = '\0';
+    string[idx] = '\0';
   }
   char *buffer = malloc(idx + 1);
   if (buffer != NULL) {
@@ -478,48 +534,14 @@ char* heap_item_tostring(SNAKEVAL *addr) {
   return buffer;
 }
 
-/*
-Create C-string representation of a SNAKEVAL 
-*/
-char* toCString(SNAKEVAL val) {  
-  char string[1024];
-  string[0] = '\0';
-
-  if (val == NIL) {
-    snprintf(string, sizeof(string), "nil");
-  }
-  else if((val & NUM_TAG_MASK) == NUM_TAG) {
-    snprintf(string, sizeof(string), "%ld", ((int64_t)val) >> 1);
-  }
-  else if(val == BOOL_TRUE) {
-    snprintf(string, sizeof(string), "true");
-  }
-  else if(val == BOOL_FALSE) {
-    snprintf(string, sizeof(string), "false");
-  }
-  else if((val & CHAR_TAG_MASK) == CHAR_TAG) {
-    int ascii_val = val >> 4;
-    char character = (char)ascii_val;
-    snprintf(string, sizeof(string), "%c", character);
-  }
-  else if ((val & HEAP_TAG_MASK) == HEAP_TAG) {
-    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);  // clear tag bits
-    return heap_item_tostring(addr);  // already allocates a buffer
-  }
-  else {
-    snprintf(string, sizeof(string), "Unknown value: %#018llx", val);
-  }
-  char *buffer = malloc(strlen(string) + 1);
-  if (buffer != NULL) {
-    strcpy(buffer, string);
-  }
-  return buffer;
-}
-
-
 void printHelp(FILE *out, SNAKEVAL val) {
   char* string = toCString(val);
-  fprintf(out, "%s", string);
+  if (untagString(val) != NIL) {
+      fprintf(out, "~%s~", string);
+  }
+  else {
+    fprintf(out, "%s", string);
+  }
   free(string);
 }
 
@@ -532,8 +554,8 @@ string contents itself (made of tagged SNAKE characters).
 SNAKEVAL toSnakeString(SNAKEVAL val) {  
   char* raw_string = toCString(val);
   int length = strlen(raw_string);
-  SNAKEVAL* snake_string = malloc(2 * sizeof(SNAKEVAL) + length * sizeof(SNAKEVAL));
-  if (!snake_string) { perror("Not enough space for malloc!"); exit(1); }
+  SNAKEVAL* snake_string = malloc(sizeof(SNAKEVAL) * (2 + length));
+  if (!snake_string) { error(ERR_OUT_OF_MEMORY, val); }
 
   snake_string[0] = STRING_MD;
   snake_string[1] = length * 2;
@@ -542,6 +564,26 @@ SNAKEVAL toSnakeString(SNAKEVAL val) {
   }
   free(raw_string);
   return (uint64_t)snake_string | HEAP_TAG;
+}
+
+
+/*
+Tries to convert a SNAKE-string to a SNAKE-int.
+Raises ERR_TO_INT if given a non-string or a non-numeric string.
+*/
+SNAKEVAL toSnakeInt(SNAKEVAL val) {
+  // check that operand is a string
+  if (untagString(val) != NIL) {
+      char* endptr;
+      char* str = toCString(val);
+      long i = strtol(str, &endptr, 10);
+
+      // check for conversion errors: no digits found or leftover junk
+      if (!(endptr == str || *endptr != '\0')) {
+        return ((SNAKEVAL)i << 1) | NUM_TAG; // SNAKEVAL-tagged int
+      }
+    }
+  error(ERR_TO_INT, val);
 }
 
 
@@ -584,6 +626,43 @@ SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) {
     }
   }
   return val;
+}
+
+
+/*
+Allocates a new SNAKE-string for the result of concatenating str2 onto str1.
+Raises ERR_CONCAT_NOT_STR if either operand is not a SNAKE-string.
+*/
+SNAKEVAL concatString(SNAKEVAL val1, SNAKEVAL val2) {
+  SNAKEVAL* str1 = untagString(val1);
+  SNAKEVAL* str2 = untagString(val2);
+
+  if (str1 == NIL) {
+    error(ERR_CONCAT_NOT_STR, val1);
+  }
+  if (str2 == NIL) {
+    error(ERR_CONCAT_NOT_STR, val2);
+  }
+
+  int len1 = str1[1] / 2;
+  int len2 = str2[1] / 2;
+  int result_len = len1 + len2;
+
+  SNAKEVAL *result = malloc(sizeof(SNAKEVAL) * (result_len + 3));
+  if (!result) { error(ERR_OUT_OF_MEMORY, str1); }
+
+  result[0] = STRING_MD;
+  result[1] = result_len * 2;
+
+  for (int i = 0; i < len1; i++) {
+    result[i + 2] = (SNAKEVAL) str1[i + 2];
+  }
+  for (int j = 0; j < len2; j++) {
+    result[j + len1 + 2] = (SNAKEVAL) str2[j + 2];
+  }
+  result[result_len + 2] = '\0';
+
+  return (uint64_t)result | HEAP_TAG;
 }
 
 
@@ -712,8 +791,14 @@ void error(uint64_t code, SNAKEVAL val) {
   case ERR_DICT_GET_NOT_STR:
     fprintf(stderr, "Error: index for accessing a dictionary value not a string. Got: "); printHelp(stderr, val);
     break;
+  case ERR_TO_INT:
+    fprintf(stderr, "Error: toInt expected numeric string, got "); printHelp(stderr, val);
+    break;
+  case ERR_CONCAT_NOT_STR:
+    fprintf(stderr, "Error: cannot concatenate non-string "); printHelp(stderr, val);
+    break;
   default:
-    fprintf(stderr, "Error: Unknown error code: %llu, val: ", code); printHelp(stderr, val);
+    fprintf(stderr, "Error: Unknown error code: %lu, val: ", code); printHelp(stderr, val);
   }
   fprintf(stderr, "\n");
   fflush(stderr);

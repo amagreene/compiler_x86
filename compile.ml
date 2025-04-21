@@ -120,6 +120,10 @@ let err_SUB_FORMAT_STR = 24L
 
 let err_DICT_GET_NOT_STR = 25L
 
+let err_CONCAT_NOT_STR = 26L
+
+let err_TO_INT = 26L
+
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
 
 let first_six_args_registers = [RDI; RSI; RDX; RCX; R8; R9]
@@ -182,7 +186,9 @@ let err_not_heap_item = "?err_not_heap_item"
 
 let err_sub_format_str = "?err_sub_format_str"
 
-let err_dict_get_not_Str = "?err_dict_get_not_str"
+let err_dict_get_not_str = "?err_dict_get_not_str"
+
+let err_concat_not_str = "?err_concat_not_str"
 
 let heap_end_label = "?HEAP_END"
 
@@ -204,7 +210,8 @@ let prim_bindings =
 let native_fun_bindings =
   [ ("input", (dummy_span, Some 0));
     ("equal", (dummy_span, Some 2));
-    ("toString", (dummy_span, Some 1)) (* ("toint", (dummy_span, Some 1));  *) ]
+    ("toString", (dummy_span, Some 1));
+    ("toInt", (dummy_span, Some 1)); ]
 ;;
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
@@ -2032,6 +2039,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | Less | LessEq | Greater | GreaterEq -> err_cmp_not_num
         | And | Or -> err_logic_not_bool
         | CheckSize -> err_unpack_tuple
+        | Concat -> err_concat_not_str
         | Eq -> "Internal error: equality checking should not throw type error"
       in
       let e_reg_1 = compile_imm expr1 current_env in
@@ -2115,7 +2123,14 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             (* number is not a snakeval *)
             ICmp (Reg RAX, Reg R11);
             IMov (Reg RSI, e_reg_2);
-            IJne (Label err_unpack_tuple) ] )
+            IJne (Label err_unpack_tuple) ]
+      | Concat ->
+        [ ILineComment "concatenating two strings";
+          IMov (Reg RDI, e_reg_1);
+          IMov (Reg RSI, e_reg_2);
+          ICall (Label "?concat");
+        ]
+         )
   | CApp (lambda_name, args, Snake, tag) ->
       let func_name =
         match lambda_name with
@@ -2200,7 +2215,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           | "input" -> "?input"
           | "equal" -> "?equal"
           | "toString" -> "?toString"
-          | "stringToInt" -> "?stringToInt"
+          | "toInt" -> "?toInt"
           | err_name -> raise (InternalCompilerError (sprintf "Invalid native function %s" err_name))
         in
         let compiled_args = List.map (fun arg -> compile_imm arg current_env) args in
@@ -2503,6 +2518,8 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
      extern ?print_stack\n\
      extern ?equal\n\
      extern ?toString\n\
+     extern ?toInt\n\
+     extern ?concat\n\
      extern ?getItem\n\
      extern ?setItem\n\
      extern ?try_gc\n\

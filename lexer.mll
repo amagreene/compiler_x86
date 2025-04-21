@@ -20,7 +20,7 @@ let signed_int = dec_digit+ | ('-' dec_digit+)
 
 let ident = ['a'-'z' 'A'-'Z' '_']['a'-'z' 'A'-'Z' '0'-'9' '_']*
 
-let string_content = '~' ['a'-'z' 'A'-'Z' '0'-'9' '_' ' ' '<' '>']* '~'
+let string_content = '~' ['a'-'z' 'A'-'Z' '0'-'9' '_' ' ' '<' '>' '-']* '~'
 
 let blank = [' ' '\t']+
 
@@ -74,6 +74,7 @@ rule token = parse
   | "[" { LBRACK }
   | "]" { RBRACK }
   | "+" { PLUS }
+  | "@" { CONCAT }
   | "-" { MINUS }
   | "*" { TIMES }
   | ":=" { COLONEQ }
