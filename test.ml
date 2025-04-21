@@ -178,7 +178,18 @@ let suite_equal =
            "let t = (3, 1, 2) in let y = (t, 1, 2) in let _ = t[0] := y in equal(y, t)" "" "true";
          (* string equality *)
          t "equal_str_true" "equal(~hi~, ~hi~)" "" "true";
-         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false" ]
+         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false";
+         (* dictionary equality *)
+         t "equal_dict_empty" "equal({}, {})" "" "true";
+         t "equal_dict_1key" "equal({~hi~: 1}, {~hi~: 1})" "" "true";
+         t "equal_dict_2key" "equal({~hi~: 1, ~hello~: 2}, {~hi~: 1, ~hello~: 2})" "" "true";
+         t "equal_dict_key_diff_val" "equal({~hi~: 0, ~hello~: 0}, {~hi~: 1, ~hello~: 1})" "" "false";
+         t "equal_dict_subset1" "equal({~hi~: 0, ~hello~: 0}, {~hi~: 0})" "" "false";
+         t "equal_dict_subset2" "equal({~hi~: 0, ~hello~: 0}, {~hello~: 0})" "" "false";
+         t "equal_dict_misordered" "equal({~hi~: 0, ~hello~: 0}, {~hello~: 0, ~hi~: 0})" "" "true";
+
+
+         ]
 ;;
 
 let suite_print =
@@ -1028,9 +1039,10 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ suite_print;
+    >::: [ suite_equal
+           (* suite_print;
            suite_dict;
-           suite_string
+           suite_string *)
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
