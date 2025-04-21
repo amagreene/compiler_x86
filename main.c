@@ -17,11 +17,13 @@ extern SNAKEVAL input() asm("?input");
 extern SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) asm("?print_stack");
 extern SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) asm("?equal");
 extern SNAKEVAL concatString(SNAKEVAL str1, SNAKEVAL str2) asm("?concat");
+extern SNAKEVAL getDictKeys(SNAKEVAL) asm("?getDictKeys");
+
 extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* first_frame, uint64_t* stack_top) asm("?try_gc");
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
 extern SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) asm("?getItem");
-extern SNAKEVAL checkValidDict(SNAKEVAL dict) asm("?checkValidDict");
+extern SNAKEVAL checkValidDict(SNAKEVAL heap_item) asm("?checkValidDict");
 char* toCString(SNAKEVAL val);
 char* heap_item_tostring(SNAKEVAL *addr);
 extern SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVAL parent_addr) asm("?setItem");
@@ -86,6 +88,8 @@ const uint64_t ERR_SUB_FORMAT_STR   = 24;
 const uint64_t ERR_DICT_GET_NOT_STR = 25;
 const uint64_t ERR_TO_INT           = 26;
 const uint64_t ERR_CONCAT_NOT_STR   = 27;
+const uint64_t ERR_NOT_DICT         = 28;
+const uint64_t ERR_KEY_EXISTS       = 29;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -369,13 +373,29 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
   }
 }
 
-extern SNAKEVAL checkValidDict(SNAKEVAL dict) {
-  if (dict_block(dict) == BOOL_FALSE) {
-    // ADD CUSTOM ERROR MESSAGE
-    error(ERR_SET_NOT_TUPLE, dict);
+// assumes dict does not have an append block
+// raises an error, otherwise returns the heap_item
+SNAKEVAL checkValidDict(SNAKEVAL heap_item) {
+  if (dict_block(heap_item) == BOOL_FALSE) {
+    error(ERR_NOT_DICT, heap_item);
   }
-  
+  SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
+  if ((addr[0] & DICT_MD_MASK) != DICT_MD) {
+    error(ERR_NOT_DICT, heap_item);
+  }
+  int len = (int)addr[1];
+  for (int i = 2; i < (len + 2); i++) {
+    for (int j = i + 2; j < (len + 2); j ++) {
+      if (equal(addr[i], addr[j]) == BOOL_TRUE) {
+        error(ERR_KEY_EXISTS, addr[i]);
+      }
+      j++;
+    }
+    i++;
+  }
+  return heap_item;
 }
+
 
 typedef struct equal_cache {
   SNAKEVAL left;
@@ -828,6 +848,12 @@ void error(uint64_t code, SNAKEVAL val) {
     break;
   case ERR_CONCAT_NOT_STR:
     fprintf(stderr, "Error: cannot concatenate non-string "); printHelp(stderr, val);
+    break;
+  case ERR_NOT_DICT:
+    fprintf(stderr, "Error: expected a dictionary, got "); printHelp(stderr, val);
+    break;
+  case ERR_KEY_EXISTS:
+    fprintf(stderr, "Error: dictionary contains duplicate keys of value: "); printHelp(stderr, val);
     break;
   default:
     fprintf(stderr, "Error: Unknown error code: %lu, val: ", code); printHelp(stderr, val);

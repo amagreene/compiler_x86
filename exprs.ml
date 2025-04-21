@@ -28,7 +28,7 @@ type prim1 =
   | IsClosure
   | Not
   | PrintStack
-  | Length 
+  | Length
 
 type prim2 =
   | Plus

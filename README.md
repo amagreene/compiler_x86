@@ -108,7 +108,9 @@ remove(mydict, "key1")
 | 24         | err_sub_format_str   | cannot have format strings inside format strings  |                   |
 | 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {"hello": 1}[0]   |
 | 26         | err_to_int           | toInt expected numeric string                     | toInt("hi")       |
-| 27         | err_concat_not_str   | cannot concatenate non-string                   | "hi" @ 2          |
+| 27         | err_concat_not_str   | cannot concatenate non-string                     | "hi" @ 2          |
+| 28         | err_not_dict         | expected a dictionary                             | keys(4)           |
+| 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}  |
 
 # Nice to have things
 tostring(tuple)
@@ -131,7 +133,7 @@ use double quotes and single quotes interchangeably (as long as they match)
 | isnil                 | any                   | prim1     |
 | isstring              | any                   | prim1     |
 | ischar                | any                   | prim1     |
-| get_keys              | dict                  | native    |
+| keys                  | dict                  | native    |
 | toString              | any                   | native    |
 | toInt                 | numeric string        | native    |
 | string concat (@)     | string * string       | prim2     |

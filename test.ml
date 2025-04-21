@@ -630,7 +630,8 @@ let suite_dict =
          terr "err_key_missing" "let x = {~hi~: 3, ~hello~: 4} in x[~bye~]" ""
            "key missing in dictionary, got key: ~bye~";
          terr "err_key_invalid" "let x = {~hi~: 3, ~hello~: 4} in x[123]" ""
-           "index for accessing a dictionary value not a string. Got: 123";
+           "index for accessing a dictionary value not a string. Got: 123"; 
+         terr "invalid_dict" "{~hi~: 3, ~hi~: 5}" "" "dictionary contains duplicate keys of value: ~hi~";
          t "setdict_0key" "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~hi~] := 1 in x" ""
            "{hi: 1, hello: 4}";
          t "setdict_return_val0"
@@ -1001,7 +1002,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_tuple;
+           suite_dict;
            (* suite_tuple;
            suite_equal; *)
            (* TODO: BROKEN *)
