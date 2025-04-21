@@ -108,6 +108,7 @@ remove(mydict, "key1")
 | 24         | err_sub_format_str   | cannot have format strings inside format strings  |                   |
 | 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {"hello": 1}[0]   |
 | 26         | err_to_int           | toInt expected numeric string                     | toInt("hi")       |
+| 27         | err_concat_not_str   | cannot concatenate non-string                   | "hi" @ 2          |
 
 # Nice to have things
 tostring(tuple)
@@ -133,6 +134,8 @@ use double quotes and single quotes interchangeably (as long as they match)
 | get_keys              | dict                  | native    |
 | toString              | any                   | native    |
 | toInt                 | numeric string        | native    |
+| string concat (@)     | string * string       | prim2     |
+
 | concat                | 2 str, 2 tup          | native    | 
 | getItem               | thing, index          | native    |  --> helper for EGetItem
 | setItem               | thing, index, new_val | native    |  --> helper for ESetItem

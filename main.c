@@ -16,6 +16,7 @@ extern SNAKEVAL toSnakeInt(SNAKEVAL val) asm("?toInt");
 extern SNAKEVAL input() asm("?input");
 extern SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) asm("?print_stack");
 extern SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) asm("?equal");
+extern SNAKEVAL concatString(SNAKEVAL str1, SNAKEVAL str2) asm("?concat");
 extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* first_frame, uint64_t* stack_top) asm("?try_gc");
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
@@ -80,6 +81,7 @@ const uint64_t ERR_NOT_HEAP_ITEM    = 23;
 const uint64_t ERR_SUB_FORMAT_STR   = 24;
 const uint64_t ERR_DICT_GET_NOT_STR = 25;
 const uint64_t ERR_TO_INT           = 26;
+const uint64_t ERR_CONCAT_NOT_STR   = 27;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -96,6 +98,21 @@ uint64_t* FROM_S;
 uint64_t* FROM_E;
 uint64_t* TO_S;
 uint64_t* TO_E;
+
+
+/*
+If the given SNAKEVAL represents a string heap item, return the address to the item on the heap.
+Returns NIL if not given a string heap item, otherwise returns the address of the SNAKE-string.
+*/
+SNAKEVAL *untagString(SNAKEVAL val) {
+  if (((val & HEAP_TAG_MASK) == HEAP_TAG)) {
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);
+    if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
+      return addr;
+    }
+  }
+  return NIL;
+}
 
 
 /*
@@ -378,15 +395,12 @@ char* heap_item_tostring(SNAKEVAL *addr) {
 
 void printHelp(FILE *out, SNAKEVAL val) {
   char* string = toCString(val);
-  if (((val & HEAP_TAG_MASK) == HEAP_TAG)) {
-    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);
-    if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
+  if (untagString(val) != NIL) {
       fprintf(out, "~%s~", string);
-      free(string);
-      return;
-    }
   }
-  fprintf(out, "%s", string);
+  else {
+    fprintf(out, "%s", string);
+  }
   free(string);
 }
 
@@ -401,7 +415,7 @@ SNAKEVAL toSnakeString(SNAKEVAL val) {
 
   int length = strlen(raw_string);
   SNAKEVAL* snake_string = malloc(sizeof(SNAKEVAL) * (2 + length));
-  if (!snake_string) { perror("Not enough space for malloc!"); exit(1); }
+  if (!snake_string) { error(ERR_OUT_OF_MEMORY, val); }
 
   snake_string[0] = STRING_MD;
   snake_string[1] = length * 2;
@@ -419,10 +433,7 @@ Raises ERR_TO_INT if given a non-string or a non-numeric string.
 */
 SNAKEVAL toSnakeInt(SNAKEVAL val) {
   // check that operand is a string
-  if (((val & HEAP_TAG_MASK) == HEAP_TAG)) {
-    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);
-    if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
-
+  if (untagString(val) != NIL) {
       char* endptr;
       char* str = toCString(val);
       long i = strtol(str, &endptr, 10);
@@ -432,7 +443,6 @@ SNAKEVAL toSnakeInt(SNAKEVAL val) {
         return ((SNAKEVAL)i << 1) | NUM_TAG; // SNAKEVAL-tagged int
       }
     }
-  }
   error(ERR_TO_INT, val);
 }
 
@@ -476,6 +486,43 @@ SNAKEVAL printStack(SNAKEVAL val, uint64_t* rsp, uint64_t* rbp, uint64_t args) {
     }
   }
   return val;
+}
+
+
+/*
+Allocates a new SNAKE-string for the result of concatenating str2 onto str1.
+Raises ERR_CONCAT_NOT_STR if either operand is not a SNAKE-string.
+*/
+SNAKEVAL concatString(SNAKEVAL val1, SNAKEVAL val2) {
+  SNAKEVAL* str1 = untagString(val1);
+  SNAKEVAL* str2 = untagString(val2);
+
+  if (str1 == NIL) {
+    error(ERR_CONCAT_NOT_STR, val1);
+  }
+  if (str2 == NIL) {
+    error(ERR_CONCAT_NOT_STR, val2);
+  }
+
+  int len1 = str1[1] / 2;
+  int len2 = str2[1] / 2;
+  int result_len = len1 + len2;
+
+  SNAKEVAL *result = malloc(sizeof(SNAKEVAL) * (result_len + 3));
+  if (!result) { error(ERR_OUT_OF_MEMORY, str1); }
+
+  result[0] = STRING_MD;
+  result[1] = result_len * 2;
+
+  for (int i = 0; i < len1; i++) {
+    result[i + 2] = (SNAKEVAL) str1[i + 2];
+  }
+  for (int j = 0; j < len2; j++) {
+    result[j + len1 + 2] = (SNAKEVAL) str2[j + 2];
+  }
+  result[result_len + 2] = '\0';
+
+  return (uint64_t)result | HEAP_TAG;
 }
 
 
@@ -606,6 +653,9 @@ void error(uint64_t code, SNAKEVAL val) {
     break;
   case ERR_TO_INT:
     fprintf(stderr, "Error: toInt expected numeric string, got "); printHelp(stderr, val);
+    break;
+  case ERR_CONCAT_NOT_STR:
+    fprintf(stderr, "Error: cannot concatenate non-string "); printHelp(stderr, val);
     break;
   default:
     fprintf(stderr, "Error: Unknown error code: %lu, val: ", code); printHelp(stderr, val);

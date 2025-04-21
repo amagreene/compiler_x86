@@ -120,6 +120,8 @@ let err_SUB_FORMAT_STR = 24L
 
 let err_DICT_GET_NOT_STR = 25L
 
+let err_CONCAT_NOT_STR = 26L
+
 let err_TO_INT = 26L
 
 let dummy_span = (Lexing.dummy_pos, Lexing.dummy_pos)
@@ -185,6 +187,8 @@ let err_not_heap_item = "?err_not_heap_item"
 let err_sub_format_str = "?err_sub_format_str"
 
 let err_dict_get_not_str = "?err_dict_get_not_str"
+
+let err_concat_not_str = "?err_concat_not_str"
 
 let heap_end_label = "?HEAP_END"
 
@@ -2035,6 +2039,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
         | Less | LessEq | Greater | GreaterEq -> err_cmp_not_num
         | And | Or -> err_logic_not_bool
         | CheckSize -> err_unpack_tuple
+        | Concat -> err_concat_not_str
         | Eq -> "Internal error: equality checking should not throw type error"
       in
       let e_reg_1 = compile_imm expr1 current_env in
@@ -2118,7 +2123,14 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
             (* number is not a snakeval *)
             ICmp (Reg RAX, Reg R11);
             IMov (Reg RSI, e_reg_2);
-            IJne (Label err_unpack_tuple) ] )
+            IJne (Label err_unpack_tuple) ]
+      | Concat ->
+        [ ILineComment "concatenating two strings";
+          IMov (Reg RDI, e_reg_1);
+          IMov (Reg RSI, e_reg_2);
+          ICall (Label "?concat");
+        ]
+         )
   | CApp (lambda_name, args, Snake, tag) ->
       let func_name =
         match lambda_name with
@@ -2566,6 +2578,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
      extern ?equal\n\
      extern ?toString\n\
      extern ?toInt\n\
+     extern ?concat\n\
      extern ?getItem\n\
      extern ?try_gc\n\
      extern ?naive_print_heap\n\

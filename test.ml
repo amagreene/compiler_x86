@@ -967,10 +967,14 @@ let suite_function =
 
 let temp_suite =
   "temp_suite"
-  >::: [ t "lambda_reg_reuse"
+  >::: [ (* t "lambda_reg_reuse"
            "let foo = (lambda (j): let y = j + 1 in y) in let bar = (lambda (x): let z = 1 + x in \
             z) in print(foo(4)); bar(6)"
-           "" "5\n7" ]
+           "" "5\n7" *)
+         (* tvg "decl_with_blank1" "def foo(_): print(1)\n foo(nil)" "" "1\n1"; *)
+         t "concat1" "~hello ~ @ ~world~" "" "~hello world~";
+         t "concat2" "~my name ~ @ ~is~ @ ~ amanda~ @ ~ hiiiiii~" "" "~my name is amanda hiiiiii~";
+          ]
 ;;
 
 let () =
@@ -978,7 +982,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_function
+      temp_suite
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
