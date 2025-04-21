@@ -630,7 +630,8 @@ let suite_string =
            "cannot concatenate non-string nil";
          terr "concat_type_error1" "true @ ~meow~" "" "cannot concatenate non-string true";
          terr "concat_type_error2" "~true~ @ 3" "" "cannot concatenate non-string 3";
-         terr "concat_type_error3" "(1, 2, 3) @ ~3~" "" "cannot concatenate non-string (1, 2, 3)" ]
+         terr "concat_type_error3" "(1, 2, 3) @ ~3~" "" "cannot concatenate non-string (1, 2, 3)";
+         terr "concat_str_dict_error" "~meow~ @ {}" "" "cannot concatenate non-string {}" ]
 ;;
 
 let suite_dict =
