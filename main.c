@@ -718,6 +718,44 @@ SNAKEVAL concatString(SNAKEVAL val1, SNAKEVAL val2) {
 }
 
 
+SNAKEVAL getDictKeys(SNAKEVAL val) {
+  if (((val & HEAP_TAG_MASK) == HEAP_TAG)) {
+    uint64_t* addr = (uint64_t*)(val & ~0x7ULL);
+    if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
+      int num_entries = addr[1] / 2;
+      SNAKEVAL *all_keys = malloc(sizeof(SNAKEVAL) * (num_entries + 2));
+      all_keys[0] = TUPLE_MD;
+      all_keys[1] = addr[1];
+
+      for (int i = 0; i < num_entries; i++) {
+        int dict_idx = 2 * i + 2;
+        int tuple_idx = i + 2;
+
+        SNAKEVAL *key_ptr = addr[dict_idx];
+        all_keys[tuple_idx] = key_ptr;
+      }
+      return (uint64_t)all_keys | HEAP_TAG;
+    }
+  }
+  error(ERR_NOT_DICT, val);
+}
+
+/*
+  result[0] = STRING_MD;
+  result[1] = result_len * 2;
+
+  for (int i = 0; i < len1; i++) {
+    result[i + 2] = (SNAKEVAL) str1[i + 2];
+  }
+  for (int j = 0; j < len2; j++) {
+    result[j + len1 + 2] = (SNAKEVAL) str2[j + 2];
+  }
+  result[result_len + 2] = '\0';
+
+  return (uint64_t)result | HEAP_TAG;
+}
+*/
+
 SNAKEVAL input() {
   char *text = NULL;
   size_t min_size = 4;
@@ -767,6 +805,7 @@ SNAKEVAL print(SNAKEVAL val) {
 }
 
 void error(uint64_t code, SNAKEVAL val) {
+  printf("MEOW");
   switch (code) {
   case ERR_COMP_NOT_NUM:
     fprintf(stderr, "Error: comparison expected a number, got "); printHelp(stderr, val);

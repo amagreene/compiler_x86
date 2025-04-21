@@ -217,7 +217,8 @@ let native_fun_bindings =
   [ ("input", (dummy_span, Some 0));
     ("equal", (dummy_span, Some 2));
     ("toString", (dummy_span, Some 1));
-    ("toInt", (dummy_span, Some 1)) ]
+    ("toInt", (dummy_span, Some 1));
+    ("keys", (dummy_span, Some 1)) ]
 ;;
 
 let initial_fun_env = prim_bindings @ native_fun_bindings
