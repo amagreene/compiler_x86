@@ -1001,7 +1001,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-           suite_dict;
+           suite_tuple;
            (* suite_tuple;
            suite_equal; *)
            (* TODO: BROKEN *)

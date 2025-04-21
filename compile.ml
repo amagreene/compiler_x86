@@ -2400,12 +2400,15 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
       in
       let postlude =
         [ IMov (Reg RAX, Reg heap_reg);
-          IAdd (Reg RAX, HexConst heap_tag)
-          (* IAdd (Reg heap_reg, Const (Int64.of_int total_moving))
-           *) ]
-      in
+          IAdd (Reg RAX, HexConst heap_tag) ]
+      in 
+      let check_valid_dict = (
+        match e with 
+        | CDict _ -> native_call (Label "?checkValidDict") [(Reg RAX)]
+        | _ -> []
+      ) in 
       garbage_collection @ checking_out_of_mem @ header_instr @ create_list_instr @ postlude
-      @ add_append_ptr_and_padding
+      @ add_append_ptr_and_padding @ check_valid_dict
   | CGetItem (tuple, index, _) ->
       let compiled_tuple = compile_imm tuple current_env in
       let compiled_index = compile_imm index current_env in
@@ -2523,6 +2526,7 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
      extern ?getItem\n\
      extern ?setItem\n\
      extern ?try_gc\n\
+     extern ?checkValidDict\n\
      extern ?naive_print_heap\n\
      extern ?HEAP\n\
      extern ?HEAP_END\n\

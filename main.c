@@ -21,6 +21,7 @@ extern uint64_t* try_gc(uint64_t* alloc_ptr, uint64_t amount_needed, uint64_t* f
 extern uint64_t* HEAP_END asm("?HEAP_END");
 extern uint64_t* HEAP asm("?HEAP");
 extern SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) asm("?getItem");
+extern SNAKEVAL checkValidDict(SNAKEVAL dict) asm("?checkValidDict");
 char* toCString(SNAKEVAL val);
 char* heap_item_tostring(SNAKEVAL *addr);
 extern SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVAL parent_addr) asm("?setItem");
@@ -103,10 +104,21 @@ uint64_t* TO_S;
 uint64_t* TO_E;
 
 
+// TODO: should probably abstract these check block functions 
 SNAKEVAL append_block(SNAKEVAL heap_item) {
   if ((heap_item & HEAP_TAG_MASK) == HEAP_TAG) {
     SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
     if ((addr[0] & APPEND_MD_MASK) == APPEND_MD) {
+      return BOOL_TRUE;
+    }
+  }
+  return BOOL_FALSE;
+}
+
+SNAKEVAL dict_block(SNAKEVAL heap_item) {
+  if ((heap_item & HEAP_TAG_MASK) == HEAP_TAG) {
+    SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
+    if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
       return BOOL_TRUE;
     }
   }
@@ -183,17 +195,23 @@ char* toCString(SNAKEVAL val) {
 
 
 // Returns the index (not as a snakevalue). Calls on error if invalid index
-int get_index_int(SNAKEVAL index, SNAKEVAL length) {
+int get_index_int(SNAKEVAL index, SNAKEVAL length, int get_command) {
   if ((index & NUM_TAG_MASK) != NUM_TAG) {
     error(ERR_INDEX_NOT_NUM, index);
   }
   int new_index = (index >> 1);
   int new_length = (length >> 1);
   if (new_index < 0) {
-    error(ERR_GET_LOW_INDEX, index);
+    if (get_command) {
+      error(ERR_GET_LOW_INDEX, index);
+    }
+    error(ERR_SET_LOW_INDEX, index);
   }
   else if (new_index >= new_length) {
-    error(ERR_GET_HIGH_INDEX, index);
+    if (get_command) {
+      error(ERR_GET_HIGH_INDEX, index);
+    }
+    error(ERR_SET_HIGH_INDEX, index);
   }
   return new_index + 2;
 }
@@ -212,11 +230,11 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
 
   SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
-    int new_index = get_index_int(index, addr[1]);
+    int new_index = get_index_int(index, addr[1], 1);
     return addr[new_index];
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
-    int new_index = get_index_int(index, addr[1]);
+    int new_index = get_index_int(index, addr[1], 1);
     return addr[new_index];
     // TODO: change this so that it calls tostring (makes the character into a string)
   }
@@ -308,7 +326,7 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
   }
   SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
-    int new_index = get_index_int(index, addr[1]);
+    int new_index = get_index_int(index, addr[1], 0);
     addr[new_index] = new_value;
     return new_value;
   }
@@ -351,6 +369,13 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
   }
 }
 
+extern SNAKEVAL checkValidDict(SNAKEVAL dict) {
+  if (dict_block(dict) == BOOL_FALSE) {
+    // ADD CUSTOM ERROR MESSAGE
+    error(ERR_SET_NOT_TUPLE, dict);
+  }
+  
+}
 
 typedef struct equal_cache {
   SNAKEVAL left;
