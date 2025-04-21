@@ -1,6 +1,4 @@
 TODO: 
-   17. Implement StringConcat 
-   18. Implement GetKeys
    19. Make garbage collection work with new tag values for stuff 
    20. Add more thorough tests for stuff
    21. Make presentation for Wednesday 
@@ -10,7 +8,7 @@ TODO:
 In Progress: 
 
 Amanda: 
-   17. Implement StringConcat 
+   18. Implement GetKeys
   
 Maya:
    12. Make CGetItem work for dictionaries and strings
@@ -18,6 +16,9 @@ Maya:
 
 -----------------------------------------------------------------------------------------------------------
 Need to Test:
+
+- StringConcat
+- toInt (edge cases with really big numbers)
 
 -----------------------------------------------------------------------------------------------------------
 Finished: 
