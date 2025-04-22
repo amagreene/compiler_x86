@@ -7,15 +7,24 @@ TODO:
 In Progress: 
 
 Amanda: 
-   18. Implement GetKeys
   
 Maya: 
 
 -----------------------------------------------------------------------------------------------------------
 Need to Test:
 
-- StringConcat
 - toInt (edge cases with really big numbers)
+- dict equality
+- dict with keys of different types (proper errors)
+- keys
+
+
+-----------------------------------------------------------------------------------------------------------
+Nice to have things (but low priority):
+
+- use double quotes and single quotes interchangeably (as long as they match) (instead of ~)
+- concat tuples and dictionaries
+- hash tables so that appending and lookup is less expensive
 
 -----------------------------------------------------------------------------------------------------------
 Finished: 
@@ -39,3 +48,5 @@ Finished:
         12. Make CGetItem work for dictionaries and strings
         14. Implement CSetItem for dictionary 
         2. Throw error if key already in dict
+        - StringConcat
+
