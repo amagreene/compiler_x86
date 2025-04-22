@@ -566,9 +566,18 @@ char* heap_item_tostring(SNAKEVAL *addr) {
       idx += snprintf(string + idx, sizeof(string) - idx, "(");
       for (int i = 2; i <= len + 1; i++) {
         if (i > 2) idx += snprintf(string + idx, sizeof(string) - idx, ", ");
-        char* item = toCString(addr[i]);
-        idx += snprintf(string + idx, sizeof(string) - idx, "%s", item);
-        free(item);
+
+        // check if cyclic tuple 
+        SNAKEVAL item = addr[i];
+        SNAKEVAL* untagged_item = (SNAKEVAL*)(item - HEAP_TAG);
+        if (untagged_item == addr) {
+          idx += snprintf(string + idx, sizeof(string) - idx, "<cyclic tuple %d>", (int)(*addr & 0x7FFFFFFFFFFFFFFF) / 2);
+        }
+        else {
+          char* item = toCString(addr[i]);
+          idx += snprintf(string + idx, sizeof(string) - idx, "%s", item);
+          free(item);
+        }
       }
       if (len == 1) idx += snprintf(string + idx, sizeof(string) - idx, ",");
       idx += snprintf(string + idx, sizeof(string) - idx, ")");

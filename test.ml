@@ -62,7 +62,7 @@ let teq name actual expected = name >:: fun _ -> assert_equal expected actual ~p
 (*     assert_equal (List.sort c vars) (List.sort c expected) ~printer:str_list_print) *)
 (* ;; *)
 
-let builtins_size = 10
+let builtins_size = 30
 (*
   4 (* arity + 0 vars + codeptr + padding *)
   * 1 (* TODO FIXME (List.length Compile.native_fun_bindings) *) *)
@@ -93,22 +93,22 @@ let pair_tests =
 ;;
 
 let oom =
-  [ tgcerr "oomgc1" (7 + builtins_size) "(1, (3, 4))" "" "out of memory";
-    tgc "oomgc2" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
-    tvgc "oomgc3" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
-    tgc "oomgc4" (4 + builtins_size) "(3, 4)" "" "(3, 4)";
-    tgcerr "oomgc5" (3 + builtins_size) "(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)" "" "out of memory";
-    tvgc "oomgc_equality" (8 + builtins_size) "equal((3, 4), (4, 3))" "" "false";
-    tvgc "oomgc_equality_printing" (8 + builtins_size) "equal(print((3, 4)), print((4, 3)))" ""
+  [ tgcerr "oomgc1" (9 + builtins_size) "(1, (3, 4))" "" "out of memory";
+    tgc "oomgc2" (10 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
+    tvgc "oomgc3" (10 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
+    tgc "oomgc4" (6 + builtins_size) "(3, 4)" "" "(3, 4)";
+    tgcerr "oomgc5" (5 + builtins_size) "(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)" "" "out of memory";
+    tvgc "oomgc_equality" (10 + builtins_size) "equal((3, 4), (4, 3))" "" "false";
+    tvgc "oomgc_equality_printing" (10 + builtins_size) "equal(print((3, 4)), print((4, 3)))" ""
       "(3, 4)\n(4, 3)\nfalse";
-    tgc "oomgc_fun_with_list" (8 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" "" "(3, 4)";
-    tgc "oomgc_lambda_with_list" (7 + builtins_size)
+    tgc "oomgc_fun_with_list" (12 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" "" "(3, 4)";
+    tgc "oomgc_lambda_with_list" (11 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "(3, 4)";
-    tgcerr "oomgc_lambda_with_list_fail" (6 + builtins_size)
+    tgcerr "oomgc_lambda_with_list_fail" (10 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "out of memory";
-    tgcerr "oomgc_lambda_fail" (2 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
+    tgcerr "oomgc_lambda_fail" (8 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
       "out of memory";
-    tgc "oomgc_lambda_pass" (4 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3" ]
+    tgc "oomgc_lambda_pass" (6 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3" ]
 ;;
 
 let input =
@@ -154,7 +154,7 @@ let suite_misc =
     t "let1_bind_true" "let tru = true in tru" "" "true" ]
 ;;
 
-let unit_test_suite = "unit_tests" >::: oom
+let unit_test_suite = "unit_tests" >:::  pair_tests @ input @ suite_misc
 
 (* pair_tests @ input @ suite_misc *)
 
@@ -453,9 +453,9 @@ let suite_tuple =
          (* test that tuple evaluation order is left to right *)
          t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)";
          (* length of tuple *)
-         t "length_tuple0" "(,)" "" "0";
-         t "length_tuple1" "(1,)" "" "1";
-         t "length_tuple5" "(1, 2, 3, 4, 5)" "" "5" ]
+         t "length_tuple0" "length((,))" "" "0";
+         t "length_tuple1" "length((1,))" "" "1";
+         t "length_tuple5" "length((1, 2, 3, 4, 5))" "" "5" ]
 ;;
 
 (* Only about half of these tests work with garbage collection *)
@@ -664,6 +664,12 @@ let suite_dict =
             -5}";
          (* length of dictionary *)
          t "length_dict_basic" "let x = {~hi~: 3, ~hello~: 4} in length(x)" "" "2";
+         t "length_empty_dict" "let x = {} in length(x)" "" "0";
+         t "length_append_dict1"
+         "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in length(x)" "" "3";
+        t "length_append_dict2"
+         "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in \
+          length(x)" "" "4";
          (* using keys to access dictionary values *)
          t "get_val_in_dict" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~]" "" "3";
          terr "err_key_missing" "let x = {~hi~: 3, ~hello~: 4} in x[~bye~]" ""
@@ -1048,9 +1054,20 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ (* suite_print;
-      suite_string *)
+    >::: [ 
+      suite_print;
       suite_string;
+      suite_dict;
+      unit_test_suite;
+      suite_equal;
+      suite_lambda;
+      suite_tuple;
+      suite_check_type;
+      suite_prim1;
+      suite_prim2;
+      suite_if;
+      suite_well_formed;
+      suite_function;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

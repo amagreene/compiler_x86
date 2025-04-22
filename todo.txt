@@ -18,7 +18,6 @@ Need to Test:
 - dict equality
 - dict with keys of different types (proper errors)
 - dict with values that aren't integers (tuples, functions, etc.)
-- keys
 - length function
 
 -----------------------------------------------------------------------------------------------------------
