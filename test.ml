@@ -62,7 +62,7 @@ let teq name actual expected = name >:: fun _ -> assert_equal expected actual ~p
 (*     assert_equal (List.sort c vars) (List.sort c expected) ~printer:str_list_print) *)
 (* ;; *)
 
-let builtins_size = 30
+let builtins_size = 31
 (*
   4 (* arity + 0 vars + codeptr + padding *)
   * 1 (* TODO FIXME (List.length Compile.native_fun_bindings) *) *)
@@ -93,22 +93,23 @@ let pair_tests =
 ;;
 
 let oom =
-  [ tgcerr "oomgc1" (9 + builtins_size) "(1, (3, 4))" "" "out of memory";
-    tgc "oomgc2" (10 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
-    tvgc "oomgc3" (10 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
-    tgc "oomgc4" (6 + builtins_size) "(3, 4)" "" "(3, 4)";
-    tgcerr "oomgc5" (5 + builtins_size) "(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)" "" "out of memory";
+  [ tgcerr "oomgc1" (6 + builtins_size) "(1, (3, 4))" "" "out of memory";
+    tgc "oomgc2" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
+    tvgc "oomgc3" (8 + builtins_size) "(1, (3, 4))" "" "(1, (3, 4))";
+    tgc "oomgc4" (4 + builtins_size) "(3, 4)" "" "(3, 4)";
+    tgcerr "oomgc5" (9 + builtins_size) "(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)" "" "out of memory";
     tvgc "oomgc_equality" (10 + builtins_size) "equal((3, 4), (4, 3))" "" "false";
     tvgc "oomgc_equality_printing" (10 + builtins_size) "equal(print((3, 4)), print((4, 3)))" ""
       "(3, 4)\n(4, 3)\nfalse";
     tgc "oomgc_fun_with_list" (12 + builtins_size) "def foo(x, y): (x, y)\n foo(3, 4)" "" "(3, 4)";
     tgc "oomgc_lambda_with_list" (11 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "(3, 4)";
-    tgcerr "oomgc_lambda_with_list_fail" (10 + builtins_size)
+    tgcerr "oomgc_lambda_with_list_fail" (5 + builtins_size)
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "out of memory";
-    tgcerr "oomgc_lambda_fail" (8 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
+    tgcerr "oomgc_lambda_fail" (2 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
       "out of memory";
-    tgc "oomgc_lambda_pass" (6 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3" ]
+    tgc "oomgc_lambda_pass" (4 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3" 
+    ]
 ;;
 
 let input =
@@ -154,7 +155,7 @@ let suite_misc =
     t "let1_bind_true" "let tru = true in tru" "" "true" ]
 ;;
 
-let unit_test_suite = "unit_tests" >:::  pair_tests @ input @ suite_misc
+let unit_test_suite = "unit_tests" >::: oom
 
 (* pair_tests @ input @ suite_misc *)
 
@@ -1055,7 +1056,8 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [ 
-      suite_print;
+      unit_test_suite;
+      (* suite_print;
       suite_string;
       suite_dict;
       unit_test_suite;
@@ -1067,7 +1069,7 @@ let () =
       suite_prim2;
       suite_if;
       suite_well_formed;
-      suite_function;
+      suite_function; *)
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

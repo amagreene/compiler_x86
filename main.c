@@ -1092,7 +1092,7 @@ int main(int argc, char** argv) {
   /* printf("HEAP = %p, aligned = %p, HEAP_END = %p\n", HEAP, aligned, HEAP_END); */
   SNAKEVAL result = our_code_starts_here(aligned, (int)HEAP_SIZE);
   // smarter_print_heap(aligned, HEAP_END, TO_S, TO_E); 
-  // naive_print_heap(HEAP, HEAP_END);
+  // naive_print_heap(HEAP, HEAP);
   print(result);
 
   free(HEAP);

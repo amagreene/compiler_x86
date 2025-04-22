@@ -2234,32 +2234,32 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
   | CImmExpr immexpr -> [IMov (Reg RAX, compile_imm immexpr current_env)]
   (* NEW INVARIANT, WHEN COMPILING THESE TYPES, THE NEXT AVAILABLE HEAP INDEX WILL BE STORED IN R8 *)
   | CString (_, tag) | CTuple (_, tag) | CDict (_, tag) ->
-      let all_items, key_items, meta_data =
+      let all_items, key_items, meta_data, num_md_blocks =
         match e with
-        | CString (items, _) -> (items, items, string_md)
-        | CTuple (items, _) -> (items, items, tuple_md)
+        | CString (items, _) -> (items, items, string_md, 2)
+        | CTuple (items, _) -> (items, items, tuple_md, 2)
         | CDict (key_values, _) ->
             ( List.fold_right
                 (fun (key, value) flattened_list -> key :: value :: flattened_list)
                 key_values [],
               List.map (fun (key, _) -> key) key_values,
-              dict_md )
+              dict_md, 3 )
         | _ -> raise (InternalCompilerError "impossible")
       in
       let og_heap_thing_size = List.length key_items in
-      let mov_r15_val = og_heap_thing_size + 2 in
+      let mov_r15_val = og_heap_thing_size + num_md_blocks in
       let padding =
         match e with
         | CString _ | CTuple _ ->
             if og_heap_thing_size mod 2 = 0 then
-              1
-            else
               0
+            else
+              1
         | CDict _ ->
             if og_heap_thing_size mod 2 = 0 then
-              0
-            else
               1
+            else
+              0
         | _ -> raise (InternalCompilerError "impossible")
       in
       let total_moving = (mov_r15_val + padding) * word_size in
@@ -2372,9 +2372,10 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               IMul (Reg scratch_reg, Const (Int64.of_int word_size));
               IAdd (Reg heap_reg, Reg scratch_reg);
               (* add the padding*)
-              IAdd (Reg scratch_reg, Const (Int64.of_int padding));
+              IMov (Reg scratch_reg, Const (Int64.of_int padding));
               IMul (Reg scratch_reg, Const (Int64.of_int word_size));
-              IAdd (Reg heap_reg, Reg scratch_reg) ]
+              IAdd (Reg heap_reg, Reg scratch_reg);
+               ]
         | CDict _ ->
             [ (* move the null pointer as the append pointer in a dictionary *)
               IMov (Reg scratch_reg, RegOffset (size_index, heap_reg));
