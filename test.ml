@@ -178,7 +178,7 @@ let suite_equal =
            "let t = (3, 1, 2) in let y = (t, 1, 2) in let _ = t[0] := y in equal(y, t)" "" "true";
          (* string equality *)
          t "equal_str_true" "equal(~hi~, ~hi~)" "" "true";
-         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false";
+         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false"; 
          (* dictionary equality *)
          t "equal_dict_empty" "equal({}, {})" "" "true";
          t "equal_dict_1key" "equal({~hi~: 1}, {~hi~: 1})" "" "true";
@@ -1048,7 +1048,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-      suite_dict;
+      suite_equal;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

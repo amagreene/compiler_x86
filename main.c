@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <string.h>
 #include "gc.h"
+#include <stdlib.h>
+#include <stdbool.h>
 
 typedef uint64_t SNAKEVAL;
 
@@ -435,6 +437,45 @@ int ensure_cache(equal_cache** p_cache, int last, int size, int needed) {
   return size;
 }
 
+SNAKEVAL dict_equal(SNAKEVAL dict1, SNAKEVAL dict2) {
+  SNAKEVAL dict1_keys = getDictKeys(dict1);
+  SNAKEVAL dict2_keys = getDictKeys(dict2);
+
+  uint64_t *addr_keys1 = (uint64_t *)(dict1_keys & ~0x7ULL);
+  uint64_t *addr_keys2 = (uint64_t *)(dict2_keys & ~0x7ULL);
+
+  int size1 = (int)addr_keys1[1] / 2;
+  int size2 = (int)addr_keys2[1] / 2;
+  if (size1 != size2) return BOOL_FALSE;
+
+  for (int i = 0; i < size1; i++) {
+      int tuple1_idx = i + 2;
+      int dict1_idx = (i * 2) + 2;
+      int found_key = 0;
+      for (int j = 0; j < size2; j++) {
+        if (found_key == 1) {
+          break;
+        }
+        int tuple2_idx = j + 2;
+        SNAKEVAL key1 = addr_keys1[tuple1_idx];
+        SNAKEVAL key2 = addr_keys2[tuple2_idx];
+        if (equal(key1, key2) == BOOL_TRUE) {
+          found_key = 1;
+          SNAKEVAL val1 = getItem(dict1, key1);
+          SNAKEVAL val2 = getItem(dict2, key2);
+          if (equal(val1, val2) == BOOL_FALSE) {
+            return BOOL_FALSE;
+          }
+        }
+      }
+      if (!found_key) {
+        return BOOL_FALSE;
+      } 
+  }
+  return BOOL_TRUE;
+}
+
+
 SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
   int size = 100;
   equal_cache* cache = (equal_cache*)calloc(size, sizeof(equal_cache));
@@ -463,13 +504,16 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
       uint64_t *heap2 = (uint64_t*)(val2 - HEAP_TAG);
       int len_actual = heap1[1];
       int in_dict = 1;
-      if (!((append_or_dict_block(val1) == BOOL_TRUE) && (append_or_dict_block(val2) == BOOL_TRUE))) {
-        // printf("estoy aqui!\n");
-        if (heap1[0] != heap2[0]) { ans = BOOL_FALSE; break; }
-        if (heap1[1] != heap2[1]) { ans = BOOL_FALSE; break; }
-        len_actual = heap1[1] / 2;
-        in_dict = 0;
+      if ((dict_block(val1) == BOOL_TRUE)  && (dict_block(val2) == BOOL_TRUE)) {
+        return dict_equal(val1, val2);
       }
+      
+      // printf("estoy aqui!\n");
+      if (heap1[0] != heap2[0]) { ans = BOOL_FALSE; break; }
+      if (heap1[1] != heap2[1]) { ans = BOOL_FALSE; break; }
+      len_actual = heap1[1] / 2;
+      in_dict = 0;
+    
       // the dictionary size is the # of keys (not the # of things stored in the heap
       size = ensure_cache(&cache, last, size, len_actual);
       if (size == 0) {
@@ -481,14 +525,14 @@ SNAKEVAL equal(SNAKEVAL val1, SNAKEVAL val2) {
       int heap1_len = 0; 
       int heap2_len = 0; 
       for (int i = 2; i <= len_actual + 1; i++) {
-        if (append_block(heap1[i]) == BOOL_TRUE) {
-          heap1 = (uint64_t*)(heap1[i] - HEAP_TAG);
-          heap1_len = i + heap1_len - 2; 
-        }
-        if (append_block(heap2[i]) == BOOL_TRUE) {
-          heap2 = (uint64_t*)(heap2[i] - HEAP_TAG);
-          heap2_len = i + heap2_len - 2; 
-        }
+        // if (append_block(heap1[i]) == BOOL_TRUE) {
+        //   heap1 = (uint64_t*)(heap1[i] - HEAP_TAG);
+        //   heap1_len = i + heap1_len - 2; 
+        // }
+        // if (append_block(heap2[i]) == BOOL_TRUE) {
+        //   heap2 = (uint64_t*)(heap2[i] - HEAP_TAG);
+        //   heap2_len = i + heap2_len - 2; 
+        // }
         // printf("printing dict elements: \n");
         // print(heap1[i - heap1_len]);
         // print(heap2[i - heap2_len]);
