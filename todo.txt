@@ -2,6 +2,7 @@ TODO:
    19. Make garbage collection work with new tag values for stuff 
    20. Add more thorough tests for stuff
    21. Make presentation for Wednesday 
+   22. Make dict library --> getValues, getItems, commnandDesignPattern
 
 -----------------------------------------------------------------------------------------------------------
 In Progress: 
@@ -16,8 +17,9 @@ Need to Test:
 - toInt (edge cases with really big numbers)
 - dict equality
 - dict with keys of different types (proper errors)
+- dict with values that aren't integers (tuples, functions, etc.)
 - keys
-
+- length function
 
 -----------------------------------------------------------------------------------------------------------
 Nice to have things (but low priority):

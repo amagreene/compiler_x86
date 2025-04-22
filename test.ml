@@ -622,6 +622,8 @@ let suite_string =
            "~privet hi hola ciao~";
          t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
          t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false";
+         terr "str_only_char" "let x = (1, 2) in ~<x>~" "" "string must be made of characters. Got invalid character with value: (1, 2)";
+         t "str_only_char_valid" "let x = toString((1, 2)) in ~I have the list <x>~" "" "~I have the list (1, 2)~";
          (* toString *)
          t "tostring_int" "toString(4)" "" "~4~";
          t "tostring_true" "toString(true)" "" "~true~";
@@ -693,10 +695,10 @@ let suite_dict =
             ~hello~: 4, ~bye~: 3} in equal(y, x)"
            "" "true";  
 
+           t "keys0" "keys({})" "" "()";
            t "keys1" "keys({~hi~: 3, ~hello~: 2})" "" "(~hi~, ~hello~)";
            t "keys2" "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in keys(x)" ""
            "(~hi~, ~hello~, ~bye~)";
-           
            t "keys3"
            "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in keys(x)" ""
            "(~hi~, ~hello~, ~bye~, ~adios~)";
@@ -1048,7 +1050,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-      suite_equal;
+      suite_string;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

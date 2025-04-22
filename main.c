@@ -63,35 +63,35 @@ const uint64_t CLOSURE_MD_MASK  = 0x000000000000000F;
 const uint64_t APPEND_MD_MASK   = 0x000000000000000F;
 
 
-const uint64_t ERR_COMP_NOT_NUM     = 1;
-const uint64_t ERR_ARITH_NOT_NUM    = 2;
-const uint64_t ERR_LOGIC_NOT_BOOL   = 3;
-const uint64_t ERR_IF_NOT_BOOL      = 4;
-const uint64_t ERR_OVERFLOW         = 5;
-const uint64_t ERR_GET_NOT_TUPLE    = 6;
-const uint64_t ERR_GET_LOW_INDEX    = 7;
-const uint64_t ERR_GET_HIGH_INDEX   = 8;
-const uint64_t ERR_NIL_DEREF        = 9;
-const uint64_t ERR_OUT_OF_MEMORY    = 10;
-const uint64_t ERR_SET_NOT_TUPLE    = 11;
-const uint64_t ERR_SET_LOW_INDEX    = 12;
-const uint64_t ERR_SET_HIGH_INDEX   = 13;
-const uint64_t ERR_CALL_NOT_CLOSURE = 14;
-const uint64_t ERR_CALL_ARITY_ERR   = 15;
-const uint64_t ERR_INDEX_NOT_NUM    = 16;
-const uint64_t ERR_UNPACK_TUPLE     = 17;
-const uint64_t ERR_STR_NOT_CHAR     = 18;
-const uint64_t ERR_KEY_NOT_STR      = 19;
-const uint64_t ERR_KEY_MISSING      = 20;
-const uint64_t ERR_STR_TO_INT       = 21;
-const uint64_t ERR_FIND_NOT_DICT    = 22;
-const uint64_t ERR_NOT_HEAP_ITEM    = 23;
-const uint64_t ERR_SUB_FORMAT_STR   = 24;
-const uint64_t ERR_DICT_GET_NOT_STR = 25;
-const uint64_t ERR_TO_INT           = 26;
-const uint64_t ERR_CONCAT_NOT_STR   = 27;
-const uint64_t ERR_NOT_DICT         = 28;
-const uint64_t ERR_KEY_EXISTS       = 29;
+const uint64_t ERR_COMP_NOT_NUM      = 1;
+const uint64_t ERR_ARITH_NOT_NUM     = 2;
+const uint64_t ERR_LOGIC_NOT_BOOL    = 3;
+const uint64_t ERR_IF_NOT_BOOL       = 4;
+const uint64_t ERR_OVERFLOW          = 5;
+const uint64_t ERR_GET_NOT_HEAP_ITEM = 6;
+const uint64_t ERR_GET_LOW_INDEX     = 7;
+const uint64_t ERR_GET_HIGH_INDEX    = 8;
+const uint64_t ERR_NIL_DEREF         = 9;
+const uint64_t ERR_OUT_OF_MEMORY     = 10;
+const uint64_t ERR_SET_NOT_HEAP_ITEM = 11;
+const uint64_t ERR_SET_LOW_INDEX     = 12;
+const uint64_t ERR_SET_HIGH_INDEX    = 13;
+const uint64_t ERR_CALL_NOT_CLOSURE  = 14;
+const uint64_t ERR_CALL_ARITY_ERR    = 15;
+const uint64_t ERR_INDEX_NOT_NUM     = 16;
+const uint64_t ERR_UNPACK_TUPLE      = 17;
+const uint64_t ERR_STR_NOT_CHAR      = 18;
+const uint64_t ERR_KEY_NOT_STR       = 19;
+const uint64_t ERR_KEY_MISSING       = 20;
+const uint64_t ERR_STR_TO_INT        = 21;
+const uint64_t ERR_FIND_NOT_DICT     = 22;
+const uint64_t ERR_NOT_HEAP_ITEM     = 23;
+const uint64_t ERR_SUB_FORMAT_STR    = 24;
+const uint64_t ERR_DICT_GET_NOT_STR  = 25;
+const uint64_t ERR_TO_INT            = 26;
+const uint64_t ERR_CONCAT_NOT_STR    = 27;
+const uint64_t ERR_NOT_DICT          = 28;
+const uint64_t ERR_KEY_EXISTS        = 29;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -229,9 +229,7 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
   }
 
   if ((heap_item & HEAP_TAG_MASK) != HEAP_TAG) {
-    printf("estoy aqui");
-    return 2; 
-    // error(ERR_GET_NOT_TUPLE, heap_item);
+    error(ERR_GET_NOT_HEAP_ITEM, heap_item);
   }
 
   SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
@@ -241,8 +239,7 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
     int new_index = get_index_int(index, addr[1], 1);
-    return addr[new_index];
-    // TODO: change this so that it calls tostring (makes the character into a string)
+    return toSnakeString(addr[new_index]);
   }
   else if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
     if ((index & HEAP_TAG_MASK) != HEAP_TAG) {
@@ -295,9 +292,7 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
   }
 
   else {
-    printf("major else");
-    return 2;
-    // error(ERR_GET_NOT_TUPLE, heap_item);
+    error(ERR_GET_NOT_HEAP_ITEM, heap_item);
   }
 }
 
@@ -317,6 +312,7 @@ SNAKEVAL create_dictionary(SnakeEntry entry, int num_entries) {
   }
   int meta_blocks = 3 + padding_blocks;
   SNAKEVAL* snake_string = malloc(meta_blocks * sizeof(SNAKEVAL) + total_blocks * sizeof(SNAKEVAL));
+  // TODO: Change to out of memory error
   if (!snake_string) { perror("Not enough space for malloc!"); exit(1); }
   snake_string[0] = APPEND_MD;
   snake_string[1] = num_entries * 2;
@@ -333,7 +329,7 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
     error(ERR_NIL_DEREF, heap_item);
   }
   if ((heap_item & HEAP_TAG_MASK) != HEAP_TAG) {
-    error(ERR_SET_NOT_TUPLE, heap_item);
+    error(ERR_SET_NOT_HEAP_ITEM, heap_item);
   }
   SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
   if ((addr[0] & TUPLE_MD_MASK) == TUPLE_MD) {
@@ -342,7 +338,7 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
     return new_value;
   }
   else if ((addr[0] & STRING_MD_MASK) == STRING_MD) {
-    error(ERR_SET_NOT_TUPLE, heap_item);
+    error(ERR_SET_NOT_HEAP_ITEM, heap_item);
   }
   else if (((addr[0] & DICT_MD_MASK) == DICT_MD) || ((addr[0] & APPEND_MD_MASK) == APPEND_MD)) {
     if ((index & HEAP_TAG_MASK) != HEAP_TAG) {
@@ -387,7 +383,7 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
     
   }
   else {
-    error(ERR_SET_NOT_TUPLE, heap_item);
+    error(ERR_SET_NOT_HEAP_ITEM, heap_item);
   }
 }
 
@@ -910,8 +906,8 @@ void error(uint64_t code, SNAKEVAL val) {
   case ERR_OVERFLOW:
     fprintf(stderr, "Error: Integer overflow, got "); printHelp(stderr, val);
     break;
-  case ERR_GET_NOT_TUPLE:
-    fprintf(stderr, "Error: get expected tuple, got "); printHelp(stderr, val);
+  case ERR_GET_NOT_HEAP_ITEM:
+    fprintf(stderr, "Error: get expected either a tuple, dict, or string, got "); printHelp(stderr, val);
     break;
   case ERR_GET_LOW_INDEX:
     fprintf(stderr, "Error: index too small to get, got "); printHelp(stderr, val);
@@ -925,8 +921,8 @@ void error(uint64_t code, SNAKEVAL val) {
   case ERR_OUT_OF_MEMORY:
     fprintf(stderr, "Error: out of memory, wanted to make tuple: "); printHelp(stderr, val);
     break;
-  case ERR_SET_NOT_TUPLE:
-    fprintf(stderr, "Error: set expected tuple, got "); printHelp(stderr, val);
+  case ERR_SET_NOT_HEAP_ITEM:
+    fprintf(stderr, "Error: set expected a tuple or a dict, got "); printHelp(stderr, val);
     break;
   case ERR_SET_LOW_INDEX:
     fprintf(stderr, "Error: index too small to set, got "); printHelp(stderr, val);
