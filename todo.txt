@@ -19,6 +19,7 @@ Need to Test:
 - dict with keys of different types (proper errors)
 - dict with values that aren't integers (tuples, functions, etc.)
 - length function
+- Oom tests with dict (Maya can fix the bugs this evening if there are some)
 
 -----------------------------------------------------------------------------------------------------------
 Nice to have things (but low priority):

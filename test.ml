@@ -155,7 +155,7 @@ let suite_misc =
     t "let1_bind_true" "let tru = true in tru" "" "true" ]
 ;;
 
-let unit_test_suite = "unit_tests" >::: oom
+let unit_test_suite = "unit_tests" >::: oom @ pair_tests @ suite_misc @ input
 
 (* pair_tests @ input @ suite_misc *)
 
@@ -1057,7 +1057,7 @@ let () =
     ( "all_tests"
     >::: [ 
       unit_test_suite;
-      (* suite_print;
+      suite_print;
       suite_string;
       suite_dict;
       unit_test_suite;
@@ -1069,7 +1069,7 @@ let () =
       suite_prim2;
       suite_if;
       suite_well_formed;
-      suite_function; *)
+      suite_function;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
