@@ -274,15 +274,20 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
       error(ERR_DICT_GET_NOT_STR, index);
     }
     int len = (int)addr[1];
-    for (int i = 2; i < (len + 2); i = i + 2) {
+    int i = 2;
+    while (1) {
+      if (addr[i] == NIL) {
+        error(ERR_KEY_MISSING, index);
+      }
       // if we reach an append block, recur on the append block
-      if (append_block(addr[i]) == BOOL_TRUE) {
+      else if (append_block(addr[i]) == BOOL_TRUE) {
         return getItem(addr[i], index);
       }
       // not in append block, so just check if equal
       else if (equal(index, addr[i]) == BOOL_TRUE) {
         return addr[i + 1];
       }
+      i = i + 2;
     }
     error(ERR_KEY_MISSING, index);
   }
@@ -346,10 +351,11 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
       error(ERR_KEY_NOT_STR, index);
     }
     int len = (int)addr[1];
+    // printf("length of dict: %d\n", len);
     for (int i = 2; i < (len + 2); i++) {
       // if we reach an append block, recur on the append block
       if (append_block(addr[i]) == BOOL_TRUE) {
-        return setItem(addr[i], index, new_value, heap_item);
+        return setItem(addr[i], index, new_value, parent_dict);
       }
       // not in append block, so just check if equal
        if (equal(index, addr[i]) == BOOL_TRUE) {
@@ -363,9 +369,19 @@ SNAKEVAL setItem(SNAKEVAL heap_item, SNAKEVAL index, SNAKEVAL new_value, SNAKEVA
     SNAKEVAL new_dict = create_dictionary(entry, 1);  
     
     SNAKEVAL* addr = (SNAKEVAL*)(heap_item - HEAP_TAG);
-    addr[1] = len + 1;
-    addr[len + 2] = new_dict;
-    return getItem(heap_item, index);
+    int append_len = (int)addr[1];
+    addr[1] = append_len + 2;
+    addr[append_len + 2] = new_dict;
+    // printf("length of append block: %d\n", (int)addr[1]);
+
+    if (heap_item != parent_dict) {
+      SNAKEVAL* parent_addr = (SNAKEVAL*)(parent_dict - HEAP_TAG);
+      int parent_len = (int)parent_addr[1];
+      parent_addr[1] = parent_len + 2;
+      // printf("length of parent block: %d\n", (int)parent_addr[1]);
+    }
+
+    return getItem(parent_dict, index);
     
   }
   else {
@@ -728,33 +744,61 @@ SNAKEVAL getDictKeys(SNAKEVAL val) {
       all_keys[1] = addr[1];
 
       for (int i = 0; i < num_entries; i++) {
-        int dict_idx = 2 * i + 2;
+        int dict_idx = (2 * i) + 2;
         int tuple_idx = i + 2;
-
-        SNAKEVAL *key_ptr = addr[dict_idx];
-        all_keys[tuple_idx] = key_ptr;
+        if ((append_block(addr[dict_idx])) == BOOL_TRUE) {
+          SNAKEVAL more_keys = getDictKeys(addr[dict_idx]); 
+          uint64_t* more_keys_addr = (uint64_t*)(more_keys & ~0x7ULL);
+          int j = 2;
+          while (i < num_entries) { 
+            SNAKEVAL new_key = more_keys_addr[j];
+            all_keys[tuple_idx] = new_key;
+            tuple_idx++; 
+            i++;
+            j++;
+          }
+          break;
+        }
+        else {
+          SNAKEVAL key_ptr = addr[dict_idx];
+          all_keys[tuple_idx] = key_ptr;
+        }
       }
       return (uint64_t)all_keys | HEAP_TAG;
+    }
+
+    if ((addr[0] & APPEND_MD_MASK) == APPEND_MD) {
+      int num_entries = addr[1] / 2;
+      SNAKEVAL *all_keys = malloc(sizeof(SNAKEVAL) * (num_entries));
+      all_keys[0] = TUPLE_MD;
+      all_keys[1] = addr[1];
+
+      for (int i = 0; i < num_entries; i++) {
+        int dict_idx = (2 * i) + 2;
+        int tuple_idx = i + 2;
+        if ((append_block(addr[dict_idx])) == BOOL_TRUE) {
+          SNAKEVAL more_keys = getDictKeys(addr[dict_idx]);
+          uint64_t* more_keys_addr = (uint64_t*)(more_keys & ~0x7ULL);
+          int j = 2;
+          while (i < num_entries) {
+            all_keys[tuple_idx] = more_keys_addr[j];
+            tuple_idx++; 
+            i++;
+            j = j + 2;
+          } 
+          break;
+        }
+        else {
+          SNAKEVAL key_ptr = addr[dict_idx];
+          all_keys[tuple_idx] = key_ptr;
+        }
+      }
+      uint64_t tagged_all_keys = (uint64_t)all_keys | HEAP_TAG;
+      return tagged_all_keys;
     }
   }
   error(ERR_NOT_DICT, val);
 }
-
-/*
-  result[0] = STRING_MD;
-  result[1] = result_len * 2;
-
-  for (int i = 0; i < len1; i++) {
-    result[i + 2] = (SNAKEVAL) str1[i + 2];
-  }
-  for (int j = 0; j < len2; j++) {
-    result[j + len1 + 2] = (SNAKEVAL) str2[j + 2];
-  }
-  result[result_len + 2] = '\0';
-
-  return (uint64_t)result | HEAP_TAG;
-}
-*/
 
 SNAKEVAL input() {
   char *text = NULL;

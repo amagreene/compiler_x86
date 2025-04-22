@@ -651,7 +651,16 @@ let suite_dict =
          t "set_dict_equal"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in let y = {~hi~: 3, \
             ~hello~: 4, ~bye~: 3} in equal(y, x)"
-           "" "true" ]
+           "" "true";  
+
+           t "keys1" "keys({~hi~: 3, ~hello~: 2})" "" "(hi, hello)";
+           t "keys2" "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in keys(x)" ""
+           "(hi, hello, bye)";
+           
+           t "keys3"
+           "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in keys(x)" ""
+           "(hi, hello, bye, adios)";
+           ]
 ;;
 
 let suite_prim1 =
@@ -1003,7 +1012,7 @@ let () =
     ( "all_tests"
     >::: [ (* suite_print;
       suite_string *)
-      suite_string
+      suite_dict;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
