@@ -1,22 +1,61 @@
 # Strings and Dictionaries
+by Maya Zeldin and Amanda Greene
 
-For our final project for compilers, Amanda Greene and Maya Zeldin added string and dictionaries to the snek language. Strings are denotted by the characters between a "~" character (chosen for its similarity to a snake). Strings can also hold the string representation of variables by putting <> around variables in the string. Dictionaries have the following format { key1: value1, key2: value2, ... }. Dictionary keys must be strings and cannot have repeating keys. 
+This project adds strings and dictionaries to the SNAKE language. 
 
-## String invariants
+Strings are denotted by the characters between a "~"s (chosen for its similarity to a snake). For example, `~Hello World!~` represents the string "Hello World!". 
 
-- All characters are stored as SNAKEVAL chars on the heap
-- All contents of a string are characters (meaning that format strings are just a construction form)
-- Input for format strings can only be of a string value
-- Strings are Immutable
+Format strings use `<id>` syntax to interpolate the value of identifiers into a larger string. For example, the program `let age = 999 in ~I am <age> years old~` evaluates to the string "I am 999 years old".
 
-## Dictionary invariants
-- All keys must be strings
-- There cannot be any duplicate keys 
-- Dictionary values are mutable
-- Dictionary keys are immutable and cannot be removed 
+The syntax of dictionaries is `{ key1: value1, key2: value2, ... }`. Dictionary keys must be strings and cannot have repeating keys. Dictionary values can be of any type (including nil). Dictionary values are mutable, but keys are immutable and cannot be removed.
 
----
----
+## Syntax
+
+String concatenation
+```
+~hello~ @ ~ world~;             # ~hello world~
+
+let x = ~4~, y = ~2~ in
+    x @ y                       # ~42~
+```
+
+Converting integers to a string and vice versa (runtime provided function)
+```
+let five = toString(5) in       # toString(5) --> ~5~
+    toInt(five)                 # toInt(~5~) --> 5
+```
+
+Format strings
+```
+let x = toString(4), y = toString(true), z = ~meow~ in
+    ~hello <x> in <y> seconds <z>~
+;; --> ~hello 4 in true seconds meow~
+```
+
+Creating dictionaries
+```
+{};
+{"one"};
+{"four": 4, "two": 2}
+```
+
+Adding a key to a dictionary
+```
+let mydict = {} in
+    mdict[~key1~] := 4;     # note this line evaluates to 4
+    mydict
+# --> {~key1~: 4}
+```
+
+Mutating the value of a key in a dictionary
+```
+let mydict = {} in
+    mydict[~key1~] := true;
+    print(mydict);              # {~key1~: true}
+    mydict[~key1~] := 5;
+    mydict[~key2~] := ~10~;
+    mydict                      # {~key1~: 5, ~key2~: ~10~}
+```
 
 ## New Operations
 
@@ -145,38 +184,39 @@ SetItem
     - Index Not String (index is not a string when object is a dictionary)
     - Out of Memory (out of memory to appnd a new key-value pair to a dictionary)
 
-## Tags and Memory Layout
+## New Runtime Errors
 
-### New Convention: 
+| Error Code | Error Name           | Message                                           | Example           |
+| ---------- | -------------------- | ------------------------------------------------- | ----------------- |
+| 18         | err_str_not_char     |                                                   | internal error    |   # TODO: delete?
+| 19         | err_key_not_str      | dictionary keys must be strings, got key <item>   | {true: 4}         |
+| 20         | err_key_missing      | key missing in dictionary, got key <string>       |                   |
+| 21         | err_str_to_int       | cannot create an integer of string <string>       |                   |
+| 22         | err_find_not_dict    | cannot use keys to access non-dictionary <item>   | true[~key~]       |
+| 23         | err_not_heap_item    | expected element was not a dict, tuple, or str    | internal error    |   # TODO: delete?
+| 24         | err_sub_format_str   | cannot have format strings inside format strings  |                   |
+| 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {~hello~: 1}[0]   |
+| 26         | err_to_int           | toInt expected numeric string                     | toInt(~hi~)       |
+| 27         | err_concat_not_str   | cannot concatenate non-string                     | ~hi~ @ 2          |
+| 28         | err_not_dict         | expected a dictionary                             | keys(4)           |
+| 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}  |
 
-Because of the creation of two new data types, we decided to change the tag implementation that was previously upheld. Now, all things stored on the heap (closures, tuples, dictionaries, and strings) will use the same tag value: 101. All heap data blocks will have a meta-data block before the size block that will store the type of "thing" that it is. For example, a tuple (1, 2) will have the following format in memory:
+## New Invariants
 
-Block      | Snake Value                   | Actual Value |
----------- | ----------------------------- | ------------ |
-Meta Block | 0010 (tuple meta data number) | 1
-Size Block | 0100                          | 2
-Item 1     | 0010                          | 1
-Item 2     | 0100                          | 2
+### Strings
 
----
+- All characters are stored as SNAKEVAL chars on the heap
+- All contents of a string are characters (meaning that format strings are just a construction form)
+- Input for format strings can only be of a string value
+- Strings are Immutable
 
-### Characters: 
+### Dictionaries
+- All keys must be strings
+- There cannot be any duplicate keys 
+- Dictionary values are mutable
+- Dictionary keys are immutable and cannot be removed 
 
-Character was also a new data type that was created. This is an internal data type that is not accessible to the programmer in the snek language. Programmers in the snek language can only make strings. However, the contents of strings are internally stored as characters. Instead of storing them as ascii values, we tagged characters with an internal "character" tag to uphold the invariant that all values stored on the heap are SNAKE_VALs. If the characters were not tagged in a unique way, then during garbage collection or printing, they could be confused as either a forwarding pointer or a different data type.   
-
-to create a SNAKEVAL character:
-1. get the ascii value of the character
-2. shift the value left by 4
-3. add the char tag
-
-to get the actual character given SNAKEVAL character:
-1. subtract char tag
-2. shr by 4
-3. use ascii mappings to get character from number
-
----
-
-## NEW TAGS
+## Compilation Tags
 
 STACK TAGS:
 
@@ -200,27 +240,33 @@ HEAP METADATA TAGS:
 | 0xWWWWWWW[1100]   | 0xC     | 0xF    | Closure               |
 | 0xWWWWWWW[1110]   | 0xE     | 0xF    | AppendBlock           | 
 
-# New Runtime Errors
+### Characters: 
 
-| Error Code | Error Name           | Message                                           | Example           |
-| ---------- | -------------------- | ------------------------------------------------- | ----------------- |
-| 18         | err_str_not_char     |                                                   |                   |
-| 19         | err_key_not_str      | dictionary keys must be strings, got key <item>   |                   |
-| 20         | err_key_missing      | key missing in dictionary, got key <string>       |                   |
-| 21         | err_str_to_int       | cannot create an integer of string <string>       |                   |
-| 22         | err_find_not_dict    | cannot use keys to access non-dictionary <item>   | true["key"]       |
-| 23         | err_not_heap_item    | expected element was not a dict, tuple, or str    |                   |
-| 24         | err_sub_format_str   | cannot have format strings inside format strings  |                   |
-| 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {"hello": 1}[0]   |
-| 26         | err_to_int           | toInt expected numeric string                     | toInt("hi")       |
-| 27         | err_concat_not_str   | cannot concatenate non-string                     | "hi" @ 2          |
-| 28         | err_not_dict         | expected a dictionary                             | keys(4)           |
-| 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}  |
+Character was also a new data type that was created. This is an internal data type that is not accessible to the programmer in the snek language. Programmers in the snek language can only make strings. However, the contents of strings are internally stored as characters. Instead of storing them as ascii values, we tagged characters with an internal "character" tag to uphold the invariant that all values stored on the heap are SNAKE_VALs. If the characters were not tagged in a unique way, then during garbage collection or printing, they could be confused as either a forwarding pointer or a different data type.   
 
+to create a SNAKEVAL character:
+1. get the ascii value of the character
+2. shift the value left by 4
+3. add the char tag
 
-# Memory layout
+to get the actual character given SNAKEVAL character:
+1. subtract char tag
+2. shr by 4
+3. use ascii mappings to get character from number
 
-## Tuples
+## Memory Layout
+
+Because of the creation of two new data types, we decided to change the tag implementation that was previously upheld. Now, all things stored on the heap (closures, tuples, dictionaries, and strings) will use the same tag value: 101. All heap data blocks will have a meta-data block before the size block that will store the type of "thing" that it is. For example, a tuple (1, 2) will have the following format in memory:
+
+Block      | Snake Value                   | Actual Value |
+---------- | ----------------------------- | ------------ |
+Meta Block | 0010 (tuple meta data number) | 1
+Size Block | 0100                          | 2
+Item 1     | 0010                          | 1
+Item 2     | 0100                          | 2
+
+### Tuples
+
 Block                  | Snake Value             |
 ---------------------- | ----------------------- | 
 Meta Data              | 0010 (tuple meta data ) | 
@@ -230,7 +276,8 @@ Item 1                 | SNAKEVALUE              |
 Item N                 | SNAKEVALUE              |
 Padding (if needed)    | 0                       | 
 
-## Closures
+### Closures
+
 Block                  | Snake Value                   | 
 ---------------------- | ----------------------------- | 
 Meta Data              | 1100 (closure meta data)      | 
@@ -242,7 +289,8 @@ Free Var 1             | SNAKEVALUE                    |
 Free Var N             | SNAKEVALUE                    |
 Padding (if needed)    | 0                             | 
 
-## String
+### Strings
+
 Block                  | Snake Value              |
 ---------------------- | ------------------------ | 
 Meta Data              | 0100 (string meta data ) | 
@@ -253,7 +301,8 @@ Char N                 | SNAKEVALUE CHAR          |
 Padding (if needed)    | 0                        | 
 
 
-## Dictionary
+### Dictionary
+
 Block                  | Snake Value            |
 ---------------------- | ---------------------- | 
 Meta Data              | 0110 (dict meta data ) | 
@@ -266,7 +315,7 @@ Value N                | SNAKEVALUE             |
 Append block           | NIL or HEAP ITEM       |
 Padding (if needed)    | 0                      | 
 
-### Append Block (Internal Type)
+### Append Blocks (Internal Type)
 
 Block                  | Snake Value             |
 ---------------------- | ----------------------- | 
@@ -283,9 +332,7 @@ Padding (if needed)    | 0                       |
 To append to a dictionarty, instead of creating a whole new dictionary, the last block will be a pointer
 to the new items added to the dictionary (creating a linked list in memory). If no items have been added to a dictionary, then the append block will equal nil. 
 
----
-
-### Internal Compiler Expressions
+## Internal Compiler Expressions
 
 New expressions after parsing:
   1. EString of 'a expr list * 'a
@@ -297,47 +344,16 @@ New expressions after ANF:
   2. CDict of ('a immexpr * 'a immexpr) list * 'a
   3. ImmChar of char * 'a
 
----
 
-# Additional Syntax
 
-String concatenation
-```
-~hello~ @ ~world~
 
-let x = ~4~, y = ~2~ in
-    x @ y
-```
 
-Converting integers to a string (runtime function)
-```
-tostring(5)     
-;; --> 5
-```
 
-String interpolation
-```
-let x = toString(4), y = toString(true), z = ~meow~ in
-    ~hello <x> in <y> seconds <z>~
-;; --> ~hello 4 in true seconds meow~
-```
 
-Creating an empty dictionary
-```
-let mydict = {} in
-    ...
-```
 
-Creating a dictionary with items
-```
-let mydict = {"key1": 4, "key2": 5} in
-    ...
-```
 
-Adding a key to a dictionary
-```
-mdict["key1"] := 9
-```
+
+
 
 # Implementation Notes
 
