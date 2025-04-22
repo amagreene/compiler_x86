@@ -714,6 +714,7 @@ SNAKEVAL toSnakeInt(SNAKEVAL val) {
       free(str);
       return ((SNAKEVAL)i * 2); // SNAKEVAL-tagged int
     }
+    free(str);
   }
   error(ERR_TO_INT, val);
 }
