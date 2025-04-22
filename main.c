@@ -691,16 +691,31 @@ Raises ERR_TO_INT if given a non-string or a non-numeric string.
 */
 SNAKEVAL toSnakeInt(SNAKEVAL val) {
   // check that operand is a string
-  if (untagString(val) != NIL) {
-      char* endptr;
-      char* str = toCString(val);
-      long i = strtol(str, &endptr, 10);
+  SNAKEVAL *addr = untagString(val);
+  if (addr != NIL) {
 
-      // check for conversion errors: no digits found or leftover junk
-      if (!(endptr == str || *endptr != '\0')) {
-        return ((SNAKEVAL)i << 1) | NUM_TAG; // SNAKEVAL-tagged int
+    char* endptr;
+    int len = (int) addr[1]/2;
+    char* str = malloc(len + 1);
+    int idx = 0;
+    
+    for (int i = 0; i < len; i++) {
+      SNAKEVAL tagged_char = addr[i + 2];
+      if ((tagged_char & CHAR_TAG_MASK) != CHAR_TAG) {
+        free(str);
+        error(ERR_TO_INT, val);
       }
+      str[i] = (char)(tagged_char >> 4);
     }
+    int64_t i = strtoll(str, &endptr, 10);
+
+    // check for conversion errors: no digits found or leftover junk
+    if (!(endptr == str || *endptr != '\0')) {
+      free(str);
+      return ((SNAKEVAL)i * 2); // SNAKEVAL-tagged int
+    }
+    free(str);
+  }
   error(ERR_TO_INT, val);
 }
 
