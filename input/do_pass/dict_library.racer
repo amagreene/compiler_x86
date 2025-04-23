@@ -1,11 +1,11 @@
 # helper for update function
 def update_help(d1, d2, d2_keys, i):
-    let key_to_add = d2_keys[i] in
-        d1[key_to_add] := d2[key_to_add];
-        if i < length(d2):
+    if i < length(d2):
+        let key_to_add = d2_keys[i] in
+            d1[key_to_add] := d2[key_to_add];
             update_help(d1, d2, d2_keys, i + 1)
-        else:
-            d1
+    else:
+        d1
 
 # adds the key-value pairs from dict2 into dict1, replacing old values if there are duplicate keys
 def update(dict1, dict2):
@@ -40,7 +40,21 @@ def values_help(d, k, i):
 def values(d):
     values_help(d, keys(d), 0)
 
+# helper for items function
+def remove_help(old_d, delete_key, keys, i, new_d):
+    if i < length(keys):
+        let current_key = keys[i] in
+        if (equal(current_key, delete_key)): 
+            remove_help(old_d, delete_key, keys, i, new_d)
+        else: 
+            let _ = new_d[current_key] := old_d[current_key] in 
+            remove_help(old_d, delete_key, keys, i, new_d)
+    else:
+        new_d
 
+# create a new dictionary and removes the key-pair of the specified key
+def remove(d, key):
+    remove_help(d, key, keys(d), 0, {})
 
 # testing update and items
 let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333} in
@@ -48,5 +62,5 @@ let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333} in
         print(equal(update_actual, update_expected));
         let items_actual = items(mydict1), items_expected = ((~one~, 1), ((~two~, 2), nil)) in
             equal(items_actual, items_expected);
-        let mydict3 = {~one~: 1, ~two~: 2} in print(values(mydict3))
-       # let mydict1 = {~one~: 1, ~two~: 2} in print(remove(mydict1, ~one~))
+            let remove_actual = remove(mydict1, ~one~), remove_expected = {~two~: 22, ~three~: 333} in
+                equal(remove_actual, remove_expected)
