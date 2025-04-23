@@ -466,7 +466,7 @@ let suite_tuple =
          (* test that tuple evaluation order is left to right *)
          t "tuple_eval_order" "(print(1), print(2), print(3))" "" "1\n2\n3\n(1, 2, 3)";
          (* length of tuple *)
-         t "length_tuple0" "length((,))" "" "0";
+         t "length_tuple0" "length(())" "" "0";
          t "length_tuple1" "length((1,))" "" "1";
          t "length_tuple5" "length((1, 2, 3, 4, 5))" "" "5" ]
 ;;
