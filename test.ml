@@ -1081,8 +1081,8 @@ let suite_function =
          t "higher_order_equal" "let x = equal in x(4, 5)" "" "false";
          t "input_higher_order" "let x = input in let y = x() in y" "4" "4";
          t "passing_in_native" "def apply(f, x, y): f(x, y) \n apply(equal, 3, 4)" "" "false";
-         tvg "toint_ok" "toInt(~3~)" "" "3";
-         tvg "toint_neg" "toInt(~-30000099~)" "" "-30000099";
+         t "toint_ok" "toInt(~3~)" "" "3";
+         t "toint_neg" "toInt(~-30000099~)" "" "-30000099";
          terr "toint_string_err1" "toInt(~hello~)" "" "toInt expected numeric string, got ~hello~";
          terr "toint_string_err2" "toInt(~456h0~)" "" "toInt expected numeric string, got ~456h0~";
          terr "toint_non_string1" "toInt(false)" "" "toInt expected numeric string, got false";
@@ -1112,8 +1112,8 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [ 
-      input_file_test_suite ()         
-    (* unit_test_suite;
+      input_file_test_suite ();       
+    unit_test_suite;
            suite_print;
            suite_string;
            suite_dict;
@@ -1126,7 +1126,7 @@ let () =
            suite_prim2;
            suite_if;
            suite_well_formed;
-           suite_function *)
+           suite_function
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

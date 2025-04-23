@@ -16,7 +16,7 @@ def items_help(d, k, i):
     if i < length(k):
         let current_key = k[i] in
             let new_item = (current_key, d[current_key]) in
-                (new_item, (d, items_help(d, k, i + 1)))
+                (new_item, (items_help(d, k, i + 1)))
     else:
         nil
 
@@ -45,10 +45,10 @@ def remove_help(old_d, delete_key, keys, i, new_d):
     if i < length(keys):
         let current_key = keys[i] in
         if (equal(current_key, delete_key)): 
-            remove_help(old_d, delete_key, keys, i, new_d)
+            remove_help(old_d, delete_key, keys, i + 1, new_d)
         else: 
             let _ = new_d[current_key] := old_d[current_key] in 
-            remove_help(old_d, delete_key, keys, i, new_d)
+            remove_help(old_d, delete_key, keys, i + 1, new_d)
     else:
         new_d
 
@@ -57,10 +57,12 @@ def remove(d, key):
     remove_help(d, key, keys(d), 0, {})
 
 # testing update and items
-let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333} in
+let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333}, mydict_og = {~one~: 1, ~two~: 2} in
     let update_actual = update(mydict1, mydict2), update_expected = {~one~: 1, ~two~: 22, ~three~: 333} in
         print(equal(update_actual, update_expected));
-        let items_actual = items(mydict1), items_expected = ((~one~, 1), ((~two~, 2), nil)) in
-            equal(items_actual, items_expected);
+        let items_actual = items(mydict_og), items_expected = ((~one~, 1), ((~two~, 2), nil)) in
+            print(equal(items_actual, items_expected));
+        let values_actual = values(mydict_og), values_expected = (1, (2, nil)) in
+            print(equal(values_actual, values_expected));
             let remove_actual = remove(mydict1, ~one~), remove_expected = {~two~: 22, ~three~: 333} in
-                equal(remove_actual, remove_expected)
+                print(equal(remove_actual, remove_expected))
