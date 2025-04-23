@@ -243,12 +243,12 @@ HEAP METADATA TAGS:
 | 0xWWWWWWW[1100]   | 0xC     | 0xF    | Closure               |
 | 0xWWWWWWW[1110]   | 0xE     | 0xF    | AppendBlock           | 
 
-### Characters: 
+## Characters: 
 
-Character was also a new data type that was created. This is an internal data type that is not accessible to the programmer in the snek language. Programmers in the snek language can only make strings. However, the contents of strings are internally stored as characters. Instead of storing them as ascii values, we tagged characters with an internal "character" tag to uphold the invariant that all values stored on the heap are SNAKE_VALs. If the characters were not tagged in a unique way, then during garbage collection or printing, they could be confused as either a forwarding pointer or a different data type.   
+Character was also a new data type that was created. This is an internal data type that is not accessible to the programmer in the snek language. Programmers in the snek language can only make strings. However, the contents of strings are internally stored as characters. Instead of storing them as ASCII values, we tagged characters with an internal "character" tag to uphold the invariant that all values stored on the heap are SNAKE_VALs. If the characters were not tagged in a unique way, then during garbage collection or printing, they could be confused as either a forwarding pointer or a different data type.   
 
 to create a SNAKEVAL character:
-1. get the ascii value of the character
+1. get the ASCII value of the character
 2. shift the value left by 4
 3. add the char tag
 
