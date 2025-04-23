@@ -2003,7 +2003,6 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           in
           is_heap_item @ is_string
       | Length ->
-          let is_nil_label = sprintf "check_if_nil_%d" expr_tag in
           let get_length_label = sprintf "get_length_%d" expr_tag in
           let end_length_label = sprintf "end_length_label_%d" expr_tag in
           ILineComment "checking if heap_item before getting length"

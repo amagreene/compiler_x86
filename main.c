@@ -265,7 +265,6 @@ SNAKEVAL getItem(SNAKEVAL heap_item, SNAKEVAL index) {
 
   else if ((addr[0] & APPEND_MD_MASK) == APPEND_MD) {
     if ((index & HEAP_TAG_MASK) != HEAP_TAG) {
-      // TODO: MAKE NEW ERROR CODE
       error(ERR_DICT_GET_NOT_STR, index);
     }
     SNAKEVAL* index_addr = (SNAKEVAL*)(index - HEAP_TAG);
