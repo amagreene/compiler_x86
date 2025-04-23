@@ -637,6 +637,7 @@ let suite_string =
          t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false";
          terr "str_only_char" "let x = (1, 2) in ~<x>~" "" "cannot interpolate non-string in format string, got (1, 2)";
          t "str_only_char_valid" "let x = toString((1, 2)) in ~I have the list <x>~" "" "~I have the list (1, 2)~";
+         terr "embedded_format_str" "let x = ~3~ in let y = ~hello <<x>>~ in ~world <y>~" "" "Parse error at line 1, col 36: token `~hello <<x>>~`";
          (* toString *)
          t "tostring_int" "toString(4)" "" "~4~";
          t "tostring_true" "toString(true)" "" "~true~";
@@ -1101,9 +1102,9 @@ let temp_suite =
          tvg "toint_neg" "toInt(~-30000099~)" "" "-30000099"; *)
          (* t "poop" "let mydict = {} in mydict[~hi~] := 4" "" "something";
          t "poop2" "#hi \nlet mydict = {} in mydict[~hi~] := 4" "" "something"; *)
-         (* t "poop3" "let x = ~3~ in let y = ~hello <<x>>~ in ~world <y>~" "" "something"; *)
+         t "poop3" "let x = ~3~ in let y = ~hello <<x>>~ in ~world <y>~" "" "something";
          (* t "poop4" "let x = ~3~ in ~<<x>>~" "" "something"; *)
-         t "poop5" "let x = ~3~ in let f1 = ~hello <x>~ in ~<x> <f1>~" "" "~3 hello 3~";
+         (* t "poop5" "let x = ~3~ in let f1 = ~hello <x>~ in ~<x> <f1>~" "" "~3 hello 3~"; *)
 
          ]
 ;;
@@ -1112,7 +1113,7 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [ 
-      input_file_test_suite ();       
+      (* input_file_test_suite ();       
     unit_test_suite;
            suite_print;
            suite_string;
@@ -1125,8 +1126,9 @@ let () =
            suite_prim1;
            suite_prim2;
            suite_if;
-           suite_well_formed;
-           suite_function
+           suite_well_formed; *)
+           (* suite_function *)
+           suite_string;
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

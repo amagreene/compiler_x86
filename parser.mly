@@ -41,9 +41,16 @@ const :
       if i >= (String.length str - 1) then List.rev acc else
       match str.[i] with
       | '<' ->
-          let j = try String.index_from str (i + 1) '>' with Not_found -> raise Parsing.Parse_error in
-          let name = String.sub str (i + 1) (j - i - 1) in
-          parse_chars (j + 1) (EId(name, span) :: acc)
+                  let j =
+          let rec find_gt k =
+            if k >= String.length str then raise Parsing.Parse_error
+            else if str.[k] = '<' then raise Parsing.Parse_error  (* Disallow nested '<' *)
+            else if str.[k] = '>' then k
+            else find_gt (k + 1)
+          in find_gt (i + 1)
+        in
+        let name = String.sub str (i + 1) (j - i - 1) in
+        parse_chars (j + 1) (EId(name, span) :: acc)
       | ch -> parse_chars (i + 1) (EChar(ch, full_span()) :: acc)
     in
     EString(parse_chars 1 [], span)
