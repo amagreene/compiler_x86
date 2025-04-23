@@ -1,4 +1,5 @@
-# Strings and Dictionaries
+# Strings and Dictionaries (MAMBA)
+
 by Maya Zeldin and Amanda Greene
 
 This project adds strings and dictionaries to the SNAKE language. 
@@ -8,6 +9,13 @@ Strings are denotted by the characters between a "~"s (chosen for its similarity
 Format strings use `<id>` syntax to interpolate the value of identifiers into a larger string. For example, the program `let age = 999 in ~I am <age> years old~` evaluates to the string "I am 999 years old".
 
 The syntax of dictionaries is `{ key1: value1, key2: value2, ... }`. Dictionary keys must be strings and cannot have repeating keys. Dictionary values can be of any type (including nil). Dictionary values are mutable, but keys are immutable and cannot be removed.
+
+Mappings by
+Amanda and
+Maya
+Behold
+All
+!
 
 ## Syntax
 
@@ -56,6 +64,7 @@ let mydict = {} in
     mydict[~key2~] := ~10~;
     mydict                      # {~key1~: 5, ~key2~: ~10~}
 ```
+
 
 ## New Operations
 
@@ -184,25 +193,24 @@ SetItem
     - Index Not String (index is not a string when object is a dictionary)
     - Out of Memory (out of memory to appnd a new key-value pair to a dictionary)
 
-## New Runtime Errors
 
-TODO: update readme with format string needs string to be nested inside
-TODO: give examples
+## New Runtime Errors
 
 | Error Code | Error Name           | Message                                           | Example               |
 | ---------- | -------------------- | ------------------------------------------------- | --------------------- |
 | 18         | err_str_not_char     | when format strings don't contain string types    | let x = 3 in ~<id>~   |   
 | 19         | err_key_not_str      | dictionary keys must be strings, got key <item>   | {true: 4}             |
-| 20         | err_key_missing      | key missing in dictionary, got key <string>       |                       |
-| 21         | err_str_to_int       | cannot create an integer of string <string>       |                       |
+| 20         | err_key_missing      | key missing in dictionary, got key <string>       | {}[~key~]             |
+| 21         | err_str_to_int       | cannot create an integer of string <string>       | toInt(~hi~)           |
 | 22         | err_find_not_dict    | cannot use keys to access non-dictionary <item>   | true[~key~]           |
-| 23         | err_not_heap_item    | expected element was not a dict, tuple, or str    | internal error        |
-| 24         | err_sub_format_str   | cannot have format strings inside format strings  |                       |
+| 23         | err_not_heap_item    | expected element was not a dict, tuple, or str    | 5[1]                  |
+| 24         | err_sub_format_str   | cannot have format strings inside format strings  | ~<<x>>~               |
 | 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {~hello~: 1}[0]       |
 | 26         | err_to_int           | toInt expected numeric string                     | toInt(~hi~)           |
 | 27         | err_concat_not_str   | cannot concatenate non-string                     | ~hi~ @ 2              |
 | 28         | err_not_dict         | expected a dictionary                             | keys(4)               |
 | 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}      |
+
 
 ## New Invariants
 
@@ -214,10 +222,12 @@ TODO: give examples
 - Strings are Immutable
 
 ### Dictionaries
+
 - All keys must be strings
 - There cannot be any duplicate keys 
 - Dictionary values are mutable
 - Dictionary keys are immutable and cannot be removed 
+
 
 ## Compilation Tags
 
@@ -243,12 +253,13 @@ HEAP METADATA TAGS:
 | 0xWWWWWWW[1100]   | 0xC     | 0xF    | Closure               |
 | 0xWWWWWWW[1110]   | 0xE     | 0xF    | AppendBlock           | 
 
-### Characters: 
 
-Character was also a new data type that was created. This is an internal data type that is not accessible to the programmer in the snek language. Programmers in the snek language can only make strings. However, the contents of strings are internally stored as characters. Instead of storing them as ascii values, we tagged characters with an internal "character" tag to uphold the invariant that all values stored on the heap are SNAKE_VALs. If the characters were not tagged in a unique way, then during garbage collection or printing, they could be confused as either a forwarding pointer or a different data type.   
+## Characters: 
+
+Character was also a new data type that was created. This is an internal data type that is not accessible to the programmer in the snek language. Programmers in the snek language can only make strings. However, the contents of strings are internally stored as characters. Instead of storing them as ASCII values, we tagged characters with an internal "character" tag to uphold the invariant that all values stored on the heap are SNAKE_VALs. If the characters were not tagged in a unique way, then during garbage collection or printing, they could be confused as either a forwarding pointer or a different data type.   
 
 to create a SNAKEVAL character:
-1. get the ascii value of the character
+1. get the ASCII value of the character
 2. shift the value left by 4
 3. add the char tag
 
@@ -256,6 +267,7 @@ to get the actual character given SNAKEVAL character:
 1. subtract char tag
 2. shr by 4
 3. use ascii mappings to get character from number
+
 
 ## Memory Layout
 
@@ -303,7 +315,6 @@ Char 1                 | SNAKEVALUE CHAR          |
 Char N                 | SNAKEVALUE CHAR          |
 Padding (if needed)    | 0                        | 
 
-
 ### Dictionary
 
 Block                  | Snake Value            |
@@ -332,8 +343,10 @@ Value N                | SNAKEVALUE              |
 Append block           | NIL or HEAP ITEM        |
 Padding (if needed)    | 0                       | 
 
-To append to a dictionarty, instead of creating a whole new dictionary, the last block will be a pointer
-to the new items added to the dictionary (creating a linked list in memory). If no items have been added to a dictionary, then the append block will equal nil. 
+To append to a dictionarty, instead of creating a whole new dictionary, the last block will be a
+pointer to the new items added to the dictionary (creating a linked list in memory). If no items
+have been added to a dictionary, then the append block will equal nil. 
+
 
 ## Internal Compiler Expressions
 
@@ -347,43 +360,6 @@ New expressions after ANF:
   2. CDict of ('a immexpr * 'a immexpr) list * 'a
   3. ImmChar of char * 'a
 
-
-
-
-
-
-
-
-
-
-# Previous Implementation Notes
-
-To garbage collect register-allocated values, we push them onto the stack (so that our gc
-finds them when it walks the stack), then we pop them off the stack when gc is done.
-
-We don't use colored registers when unpacking closures. For example, in
-    let y = 3, foo = (lambda x: x + y) in foo(4)
-Function arguments (x) are still accessed based on their offset from RBP.
-Free variables (y) that are stored in closures are still accessed based on their offset from RBP.
-
-In this design, the only things that use colored registers are let-bound variables.
-
-We also decided to desugar bblanks into bnames so that we can keep track of register allocation 
-info if there are assignments within the bblank assignment.
-
-## Known Bugs
-
-Our garbage collector sometimes breaks when trying to collect values that have gone out of scope.
-We commented-out garbage collection in the submission, but to see the errors you can:
-change line 2038 of compile.ml from 
-    `let garbage_collection = [] in`
-to 
-    `let garbage_collection = reserve (Int64.of_int total_moving) t_tag in`
-and change line 1679 of compile.ml from 
-    `let garbage_collection = [] in`
-to 
-    `let garbage_collection = reserve heap_addition lambda_tag in`
-and run the `suite_gc` set of tests in test.ml.
 
 ## Garbage Collection
 
@@ -429,6 +405,36 @@ padding
 
 
 Append blocks are okay to remove because they are never referenced by anything other than the dictionary that references the append block. 
+
+
+# Previous Implementation Notes
+
+To garbage collect register-allocated values, we push them onto the stack (so that our gc
+finds them when it walks the stack), then we pop them off the stack when gc is done.
+
+We don't use colored registers when unpacking closures. For example, in
+    let y = 3, foo = (lambda x: x + y) in foo(4)
+Function arguments (x) are still accessed based on their offset from RBP.
+Free variables (y) that are stored in closures are still accessed based on their offset from RBP.
+
+In this design, the only things that use colored registers are let-bound variables.
+
+We also decided to desugar bblanks into bnames so that we can keep track of register allocation 
+info if there are assignments within the bblank assignment.
+
+## Known Bugs
+
+Our garbage collector sometimes breaks when trying to collect values that have gone out of scope.
+We commented-out garbage collection in the submission, but to see the errors you can:
+change line 2038 of compile.ml from 
+    `let garbage_collection = [] in`
+to 
+    `let garbage_collection = reserve (Int64.of_int total_moving) t_tag in`
+and change line 1679 of compile.ml from 
+    `let garbage_collection = [] in`
+to 
+    `let garbage_collection = reserve heap_addition lambda_tag in`
+and run the `suite_gc` set of tests in test.ml.
 
 ## Testing
 

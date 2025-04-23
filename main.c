@@ -708,7 +708,7 @@ SNAKEVAL toSnakeInt(SNAKEVAL val) {
     int64_t i = strtoll(str, &endptr, 10);
 
     // check for conversion errors: no digits found or leftover junk
-    if (!(endptr == str || *endptr != '\0')) {
+    if (endptr != str && *endptr == '\0') {
       free(str);
       return ((SNAKEVAL)i * 2); // SNAKEVAL-tagged int
     }
