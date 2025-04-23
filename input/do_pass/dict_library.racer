@@ -1,0 +1,33 @@
+# adds the key-value pairs from dict2 into dict1, replacing old values if there are duplicate keys
+def update(dict1, dict2):
+    update_help(dict1, dict2, keys(dict2), 0)
+
+# helper for update function
+def update_help(d1, d2, d2_keys, i):
+    let key_to_add = d2_keys[i] in
+        d1[key_to_add] := d2[key_to_add];
+        if i < length(d2):
+            update_help(d1, d2, d2_keys, i + 1)
+        else:
+            d1
+
+# create a cons-list of (key, value) pairs for the given dict
+# note this creates a cons-list instead of a tuple because we can't define a tuple of an arbitrary runtime length
+def items(d):
+    items_help(d, keys(d), 0)
+
+# helper for items function
+def items_help(d, k, i):
+    if i < length(k):
+        let current_key = k[i] in
+            let new_item = (current_key, d[current_key]) in
+                (new_item, (d, items_help(d, k, i + 1)))
+    else:
+        nil
+
+# testing update and items
+let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333} in
+    let update_actual = update(mydict1, mydict2), update_expected = {~one~: 1, ~two~: 22, ~three~: 333} in
+        print(equal(update_actual, update_expected));
+        let items_actual = items(mydict1), items_expected = ((~one~, 1), ((~two~, 2), nil)) in
+            equal(items_actual, items_expected)
