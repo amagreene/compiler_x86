@@ -116,11 +116,9 @@ let err_FIND_NOT_DICT = 22L
 
 let err_NOT_HEAP_ITEM = 23L
 
-let err_SUB_FORMAT_STR = 24L
+let err_DICT_GET_NOT_STR = 24L
 
-let err_DICT_GET_NOT_STR = 25L
-
-let err_CONCAT_NOT_STR = 26L
+let err_CONCAT_NOT_STR = 25L
 
 let err_TO_INT = 26L
 
@@ -187,8 +185,6 @@ let err_str_to_int = "?err_str_to_int"
 let err_find_not_dict = "?err_find_not_dict"
 
 let err_not_heap_item = "?err_not_heap_item"
-
-let err_sub_format_str = "?err_sub_format_str"
 
 let err_dict_get_not_str = "?err_dict_get_not_str"
 
@@ -2342,11 +2338,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                     IJge (Label end_label);
                     (* getting the ith value in the substring --> confirm it's a char*)
                     ILineComment "getting the ith value in the substring";
-                    IMov (Reg scratch_reg, RegOffsetReg (scratch_reg, R9, word_size, 0));
-                    IMov (Reg RDI, Reg scratch_reg);
-                    IAnd (Reg scratch_reg, HexConst char_tag_mask);
-                    ICmp (Reg scratch_reg, HexConst char_tag);
-                    IJne (Label err_sub_format_str);
+                    IMov (Reg RDI, RegOffsetReg (scratch_reg, R9, word_size, 0));
                     (* moving ith value into the open heap_reg spot*)
                     ILineComment "moving the ith value into the heap_Reg";
                     IMov (Reg scratch_reg, compiled_val);
@@ -2596,7 +2588,6 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
        %s:%s\n\
        %s:%s\n\
        %s:%s\n\
-       %s:%s\n\
        %s:%s\n"
       err_cmp_not_num
       (to_asm (native_call (Label "?error") [Const err_COMP_NOT_NUM; Reg RSI]))
@@ -2640,8 +2631,6 @@ let compile_prog (anfed, (env : arg name_envt tag_envt)) =
       (to_asm (native_call (Label "?error") [Const err_FIND_NOT_DICT; Reg RSI]))
       err_not_heap_item
       (to_asm (native_call (Label "?error") [Const err_NOT_HEAP_ITEM; Reg RSI]))
-      err_sub_format_str
-      (to_asm (native_call (Label "?error") [Const err_SUB_FORMAT_STR; Reg RSI]))
       err_not_dict
       (to_asm (native_call (Label "?error") [Const err_NOT_DICT; Reg RSI]))
   in

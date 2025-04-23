@@ -86,12 +86,11 @@ const uint64_t ERR_KEY_MISSING       = 20;
 const uint64_t ERR_STR_TO_INT        = 21;
 const uint64_t ERR_FIND_NOT_DICT     = 22;
 const uint64_t ERR_NOT_HEAP_ITEM     = 23;
-const uint64_t ERR_SUB_FORMAT_STR    = 24;
-const uint64_t ERR_DICT_GET_NOT_STR  = 25;
-const uint64_t ERR_TO_INT            = 26;
-const uint64_t ERR_CONCAT_NOT_STR    = 27;
-const uint64_t ERR_NOT_DICT          = 28;
-const uint64_t ERR_KEY_EXISTS        = 29;
+const uint64_t ERR_DICT_GET_NOT_STR  = 24;
+const uint64_t ERR_TO_INT            = 25;
+const uint64_t ERR_CONCAT_NOT_STR    = 26;
+const uint64_t ERR_NOT_DICT          = 27;
+const uint64_t ERR_KEY_EXISTS        = 28;
 
 size_t HEAP_SIZE;
 uint64_t* STACK_BOTTOM;
@@ -983,9 +982,6 @@ void error(uint64_t code, SNAKEVAL val) {
     break;
   case ERR_NOT_HEAP_ITEM:
     fprintf(stderr, "Error: expected a heap item (list, string, dict). Got: "); printHelp(stderr, val);
-    break;
-  case ERR_SUB_FORMAT_STR:
-    fprintf(stderr, "Error: a format string cannot contain a format string. Got: "); printHelp(stderr, val);
     break;
   case ERR_DICT_GET_NOT_STR:
     fprintf(stderr, "Error: index for accessing a dictionary value not a string. Got: "); printHelp(stderr, val);

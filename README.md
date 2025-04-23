@@ -6,7 +6,7 @@ This project adds strings and dictionaries to the SNAKE language.
 
 Strings are denotted by the characters between a "~"s (chosen for its similarity to a snake). For example, `~Hello World!~` represents the string "Hello World!". 
 
-Format strings use `<id>` syntax to interpolate the value of identifiers into a larger string. For example, the program `let age = 999 in ~I am <age> years old~` evaluates to the string "I am 999 years old".
+Format strings use `<id>` syntax to interpolate strings into a larger string. For example, the program `let age = ~999~ in ~I am <age> years old~` evaluates to the string "I am 999 years old". Note that the interpolated identifiers must refer to string values, so you might have to call `toString` on them first.
 
 The syntax of dictionaries is `{ key1: value1, key2: value2, ... }`. Dictionary keys must be strings and cannot have repeating keys. Dictionary values can be of any type (including nil). Dictionary values are mutable, but keys are immutable and cannot be removed.
 
@@ -36,8 +36,12 @@ let five = toString(5) in       # toString(5) --> ~5~
 Format strings
 ```
 let x = toString(4), y = toString(true), z = ~meow~ in
+    ~hello <x> in <y> seconds <z>~;
+# --> ~hello 4 in true seconds meow~
+
+let x = 4, y = true, z = ~meow~ in
     ~hello <x> in <y> seconds <z>~
-;; --> ~hello 4 in true seconds meow~
+# --> Error: cannot interpolate non-string in format string, got 4
 ```
 
 Creating dictionaries
@@ -204,12 +208,11 @@ SetItem
 | 21         | err_str_to_int       | cannot create an integer of string <string>       | toInt(~hi~)           |
 | 22         | err_find_not_dict    | cannot use keys to access non-dictionary <item>   | true[~key~]           |
 | 23         | err_not_heap_item    | expected element was not a dict, tuple, or str    | 5[1]                  |
-| 24         | err_sub_format_str   | cannot have format strings inside format strings  | ~<<x>>~               |
-| 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {~hello~: 1}[0]       |
-| 26         | err_to_int           | toInt expected numeric string                     | toInt(~hi~)           |
-| 27         | err_concat_not_str   | cannot concatenate non-string                     | ~hi~ @ 2              |
-| 28         | err_not_dict         | expected a dictionary                             | keys(4)               |
-| 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}      |
+| 24         | err_dict_get_not_str | index when getting item from a dict must be a str | {~hello~: 1}[0]       |
+| 25         | err_to_int           | toInt expected numeric string                     | toInt(~hi~)           |
+| 26         | err_concat_not_str   | cannot concatenate non-string                     | ~hi~ @ 2              |
+| 27         | err_not_dict         | expected a dictionary                             | keys(4)               |
+| 28         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}      |
 
 
 ## New Invariants
@@ -220,6 +223,7 @@ SetItem
 - All contents of a string are characters (meaning that format strings are just a construction form)
 - Input for format strings can only be of a string value
 - Strings are Immutable
+- Format strings can't have other format strings inside (ex: `~<<x>>~` is a parse error)
 
 ### Dictionaries
 
