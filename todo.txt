@@ -11,6 +11,13 @@ Amanda:
   
 Maya: 
 
+BUGS??
+
+let x = ~3~ in ~<<x>>~
+--> not in scope error, seems wrong
+
+I don't think it is possible to trigger the err_sub_format_str error
+
 -----------------------------------------------------------------------------------------------------------
 Need to Test:
 

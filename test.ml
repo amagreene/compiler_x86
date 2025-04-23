@@ -623,7 +623,7 @@ let suite_string =
            "~privet hi hola ciao~";
          t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
          t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false";
-         terr "str_only_char" "let x = (1, 2) in ~<x>~" "" "string must be made of characters. Got invalid character with value: (1, 2)";
+         terr "str_only_char" "let x = (1, 2) in ~<x>~" "" "cannot interpolate non-string in format string, got (1, 2)";
          t "str_only_char_valid" "let x = toString((1, 2)) in ~I have the list <x>~" "" "~I have the list (1, 2)~";
          (* toString *)
          t "tostring_int" "toString(4)" "" "~4~";
@@ -1049,7 +1049,16 @@ let temp_suite =
            "let foo = (lambda (j): let y = j + 1 in y) in let bar = (lambda (x): let z = 1 + x in \
             z) in print(foo(4)); bar(6)"
            "" "5\n7" *)
-         (* tvg "decl_with_blank1" "def foo(_): print(1)\n foo(nil)" "" "1\n1"; *) ]
+         (* tvg "decl_with_blank1" "def foo(_): print(1)\n foo(nil)" "" "1\n1"; *)
+         (* tvg "toint_ok" "toInt(~3~)" "" "3";
+         tvg "toint_neg" "toInt(~-30000099~)" "" "-30000099"; *)
+         (* t "poop" "let mydict = {} in mydict[~hi~] := 4" "" "something";
+         t "poop2" "#hi \nlet mydict = {} in mydict[~hi~] := 4" "" "something"; *)
+         (* t "poop3" "let x = ~3~ in let y = ~hello <<x>>~ in ~world <y>~" "" "something"; *)
+         (* t "poop4" "let x = ~3~ in ~<<x>>~" "" "something"; *)
+         t "poop5" "let x = ~3~ in let f1 = ~hello <x>~ in ~<x> <f1>~" "" "something";
+
+         ]
 ;;
 
 let () =
