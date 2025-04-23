@@ -2003,16 +2003,28 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           in
           is_heap_item @ is_string
       | Length ->
+          let is_nil_label = sprintf "check_if_nil_%d" expr_tag in
+          let get_length_label = sprintf "get_length_%d" expr_tag in
+          let end_length_label = sprintf "end_length_label_%d" expr_tag in
           ILineComment "checking if heap_item before getting length"
           :: compile_cexpr (CPrim1 (IsHeapItem, expr, tag)) overall_env current_env num_args is_tail
           @ [ IMov (Reg scratch_reg, const_true);
               ICmp (Reg RAX, Reg scratch_reg);
               IMov (Reg RSI, e_reg);
+              IJe (Label get_length_label) ]
+          @ compile_cexpr (CPrim1 (IsNil, expr, tag)) overall_env current_env num_args is_tail
+          @ [ IMov (Reg scratch_reg, const_true);
+              ICmp (Reg RAX, Reg scratch_reg);
+              IMov (Reg RSI, e_reg);
               IJne (Label err_not_heap_item);
+              IMov (Reg RAX, Const 0L);
+              IJmp (Label end_length_label);
+              ILabel get_length_label;
               ILineComment "getting length of item";
               IMov (Reg scratch_reg, e_reg);
               ISub (Reg scratch_reg, HexConst heap_tag);
-              IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, scratch_reg))) ]
+              IMov (Reg RAX, Sized (QWORD_PTR, RegOffset (size_index, scratch_reg)));
+              ILabel end_length_label ]
       | Print ->
           [ILineComment "preparing to call print"; IMov (Reg RDI, e_reg); ICall (Label "?print")]
       | Not ->
@@ -2374,7 +2386,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                     IMov (Reg scratch_reg, const_true);
                     ICmp (Reg scratch_reg, Reg RAX);
                     IJne (Label err_key_not_str);
-                  (* if key is a string or we have a value, then move it to the proper place*)
+                    (* if key is a string or we have a value, then move it to the proper place*)
                     ILabel move_val_label;
                     IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
                     IMov (Sized (QWORD_PTR, RegOffsetReg (heap_reg, R8, word_size, 0)), Reg R11);

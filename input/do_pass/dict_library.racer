@@ -1,7 +1,3 @@
-# adds the key-value pairs from dict2 into dict1, replacing old values if there are duplicate keys
-def update(dict1, dict2):
-    update_help(dict1, dict2, keys(dict2), 0)
-
 # helper for update function
 def update_help(d1, d2, d2_keys, i):
     let key_to_add = d2_keys[i] in
@@ -11,10 +7,9 @@ def update_help(d1, d2, d2_keys, i):
         else:
             d1
 
-# create a cons-list of (key, value) pairs for the given dict
-# note this creates a cons-list instead of a tuple because we can't define a tuple of an arbitrary runtime length
-def items(d):
-    items_help(d, keys(d), 0)
+# adds the key-value pairs from dict2 into dict1, replacing old values if there are duplicate keys
+def update(dict1, dict2):
+    update_help(dict1, dict2, keys(dict2), 0)
 
 # helper for items function
 def items_help(d, k, i):
@@ -25,19 +20,26 @@ def items_help(d, k, i):
     else:
         nil
 
+# create a cons-list of (key, value) pairs for the given dict
+# note this creates a cons-list instead of a tuple because we can't define a tuple of an arbitrary runtime length
+def items(d):
+    items_help(d, keys(d), 0)
+
+
+# helper for values function
+def values_help(d, k, i):
+    if i < length(k):
+        let current_key = k[i] in
+            let new_value = d[current_key] in
+                (new_value, (values_help(d, k, i + 1)))
+    else:
+        nil
+
 # create a cons-list of values for the given dict
 # note this creates a cons-list instead of a tuple because we can't define a tuple of an arbitrary runtime length
 def values(d):
     values_help(d, keys(d), 0)
 
-# helper for items function
-def items_help(d, k, i):
-    if i < length(k):
-        let current_key = k[i] in
-            let new_value = d[current_key] in
-                (new_value, (d, items_help(d, k, i + 1)))
-    else:
-        nil
 
 
 # testing update and items
@@ -45,4 +47,6 @@ let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333} in
     let update_actual = update(mydict1, mydict2), update_expected = {~one~: 1, ~two~: 22, ~three~: 333} in
         print(equal(update_actual, update_expected));
         let items_actual = items(mydict1), items_expected = ((~one~, 1), ((~two~, 2), nil)) in
-            equal(items_actual, items_expected)
+            equal(items_actual, items_expected);
+        let mydict3 = {~one~: 1, ~two~: 2} in print(values(mydict3))
+       # let mydict1 = {~one~: 1, ~two~: 2} in print(remove(mydict1, ~one~))

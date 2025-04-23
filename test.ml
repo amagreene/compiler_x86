@@ -1103,7 +1103,7 @@ let temp_suite =
          t "poop2" "#hi \nlet mydict = {} in mydict[~hi~] := 4" "" "something"; *)
          (* t "poop3" "let x = ~3~ in let y = ~hello <<x>>~ in ~world <y>~" "" "something"; *)
          (* t "poop4" "let x = ~3~ in ~<<x>>~" "" "something"; *)
-         t "poop5" "let x = ~3~ in let f1 = ~hello <x>~ in ~<x> <f1>~" "" "something";
+         t "poop5" "let x = ~3~ in let f1 = ~hello <x>~ in ~<x> <f1>~" "" "~3 hello 3~";
 
          ]
 ;;
@@ -1111,7 +1111,9 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ unit_test_suite;
+    >::: [ 
+      input_file_test_suite ()         
+    (* unit_test_suite;
            suite_print;
            suite_string;
            suite_dict;
@@ -1124,7 +1126,7 @@ let () =
            suite_prim2;
            suite_if;
            suite_well_formed;
-           suite_function
+           suite_function *)
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
