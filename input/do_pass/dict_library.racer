@@ -57,10 +57,8 @@ def remove(d, key):
     remove_help(d, key, keys(d), 0, {})
 
 def contains_help(all_keys, target_key, i):
-    if i < length(keys):
+    if i < length(all_keys):
         let current_key = all_keys[i] in
-            print(current_key);
-            print(target_key);
             if equal(current_key, target_key):
                 true
             else:
@@ -70,7 +68,6 @@ def contains_help(all_keys, target_key, i):
 
 # is the key in the dict?
 def contains(d, k):
-    print(d);
     contains_help(keys(d), k, 0)
 
 # testing update and items
@@ -83,5 +80,5 @@ let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333}, mydict_
             print(equal(values_actual, values_expected));
             let remove_actual = remove(mydict1, ~one~), remove_expected = {~two~: 22, ~three~: 333} in
                 print(equal(remove_actual, remove_expected));
-                print(contains(mydict1, ~two~));
+                print(contains(mydict_og, ~two~));
                 contains(mydict2, ~four~)

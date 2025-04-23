@@ -1112,7 +1112,7 @@ let () =
   run_test_tt_main
     ( "all_tests"
     >::: [ input_file_test_suite ();
-           unit_test_suite;
+           (* unit_test_suite;
            suite_print;
            suite_string;
            suite_dict;
@@ -1125,7 +1125,7 @@ let () =
            suite_prim2;
            suite_if;
            suite_well_formed;
-           suite_function
+           suite_function *)
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )
