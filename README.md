@@ -186,20 +186,23 @@ SetItem
 
 ## New Runtime Errors
 
-| Error Code | Error Name           | Message                                           | Example           |
-| ---------- | -------------------- | ------------------------------------------------- | ----------------- |
-| 18         | err_str_not_char     |                                                   | internal error    |   # TODO: delete?
-| 19         | err_key_not_str      | dictionary keys must be strings, got key <item>   | {true: 4}         |
-| 20         | err_key_missing      | key missing in dictionary, got key <string>       |                   |
-| 21         | err_str_to_int       | cannot create an integer of string <string>       |                   |
-| 22         | err_find_not_dict    | cannot use keys to access non-dictionary <item>   | true[~key~]       |
-| 23         | err_not_heap_item    | expected element was not a dict, tuple, or str    | internal error    |   # TODO: delete?
-| 24         | err_sub_format_str   | cannot have format strings inside format strings  |                   |
-| 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {~hello~: 1}[0]   |
-| 26         | err_to_int           | toInt expected numeric string                     | toInt(~hi~)       |
-| 27         | err_concat_not_str   | cannot concatenate non-string                     | ~hi~ @ 2          |
-| 28         | err_not_dict         | expected a dictionary                             | keys(4)           |
-| 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}  |
+TODO: update readme with format string needs string to be nested inside
+TODO: give examples
+
+| Error Code | Error Name           | Message                                           | Example               |
+| ---------- | -------------------- | ------------------------------------------------- | --------------------- |
+| 18         | err_str_not_char     | when format strings don't contain string types    | let x = 3 in ~<id>~   |   
+| 19         | err_key_not_str      | dictionary keys must be strings, got key <item>   | {true: 4}             |
+| 20         | err_key_missing      | key missing in dictionary, got key <string>       |                       |
+| 21         | err_str_to_int       | cannot create an integer of string <string>       |                       |
+| 22         | err_find_not_dict    | cannot use keys to access non-dictionary <item>   | true[~key~]           |
+| 23         | err_not_heap_item    | expected element was not a dict, tuple, or str    | internal error        |
+| 24         | err_sub_format_str   | cannot have format strings inside format strings  |                       |
+| 25         | err_dict_get_not_str | index when getting item from a dict must be a str | {~hello~: 1}[0]       |
+| 26         | err_to_int           | toInt expected numeric string                     | toInt(~hi~)           |
+| 27         | err_concat_not_str   | cannot concatenate non-string                     | ~hi~ @ 2              |
+| 28         | err_not_dict         | expected a dictionary                             | keys(4)               |
+| 29         | err_key_exists       | dictionary contains two of the same key           | {~i~: 3, ~i~: 4}      |
 
 ## New Invariants
 
@@ -353,9 +356,7 @@ New expressions after ANF:
 
 
 
-
-
-# Implementation Notes
+# Previous Implementation Notes
 
 To garbage collect register-allocated values, we push them onto the stack (so that our gc
 finds them when it walks the stack), then we pop them off the stack when gc is done.
@@ -370,7 +371,7 @@ In this design, the only things that use colored registers are let-bound variabl
 We also decided to desugar bblanks into bnames so that we can keep track of register allocation 
 info if there are assignments within the bblank assignment.
 
-# Known Bugs
+## Known Bugs
 
 Our garbage collector sometimes breaks when trying to collect values that have gone out of scope.
 We commented-out garbage collection in the submission, but to see the errors you can:
@@ -429,7 +430,7 @@ padding
 
 Append blocks are okay to remove because they are never referenced by anything other than the dictionary that references the append block. 
 
-# Testing
+## Testing
 
 We tested register allocation manually by comparing the assembly and printstack() outputs
 of running tests with naive_stack_allocation and register_allocation.

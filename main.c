@@ -968,7 +968,7 @@ void error(uint64_t code, SNAKEVAL val) {
     fprintf(stderr, "Error: number of values to unpack does not match size of tuple: "); printHelp(stderr, val);
     break;
   case ERR_STR_NOT_CHAR: // when interpolating ids into string
-    fprintf(stderr, "Error: string must be made of characters. Got invalid character with value: "); printHelp(stderr, val);
+    fprintf(stderr, "Error: cannot interpolate non-string in format string, got "); printHelp(stderr, val);
     break;
   case ERR_KEY_NOT_STR:
     fprintf(stderr, "Error: dictionary keys must be strings, got key "); printHelp(stderr, val);
