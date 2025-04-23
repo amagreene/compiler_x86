@@ -25,6 +25,21 @@ def items_help(d, k, i):
     else:
         nil
 
+# create a cons-list of values for the given dict
+# note this creates a cons-list instead of a tuple because we can't define a tuple of an arbitrary runtime length
+def values(d):
+    values_help(d, keys(d), 0)
+
+# helper for items function
+def items_help(d, k, i):
+    if i < length(k):
+        let current_key = k[i] in
+            let new_value = d[current_key] in
+                (new_value, (d, items_help(d, k, i + 1)))
+    else:
+        nil
+
+
 # testing update and items
 let mydict1 = {~one~: 1, ~two~: 2}, mydict2 = {~two~: 22, ~three~: 333} in
     let update_actual = update(mydict1, mydict2), update_expected = {~one~: 1, ~two~: 22, ~three~: 333} in
