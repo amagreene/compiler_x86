@@ -312,8 +312,7 @@ SNAKEVAL create_dictionary(SnakeEntry entry, int num_entries) {
   }
   int meta_blocks = 3 + padding_blocks;
   SNAKEVAL* snake_string = malloc(meta_blocks * sizeof(SNAKEVAL) + total_blocks * sizeof(SNAKEVAL));
-  // TODO: Change to out of memory error
-  if (!snake_string) { perror("Not enough space for malloc!"); exit(1); }
+  if (!snake_string) { error(ERR_OUT_OF_MEMORY, entry.key); }
   snake_string[0] = APPEND_MD;
   snake_string[1] = num_entries * 2;
   snake_string[2] = entry.key;
@@ -805,6 +804,7 @@ SNAKEVAL getDictKeys(SNAKEVAL val) {
     if ((addr[0] & DICT_MD_MASK) == DICT_MD) {
       int num_entries = addr[1] / 2;
       SNAKEVAL *all_keys = malloc(sizeof(SNAKEVAL) * (num_entries + 2));
+      if (!all_keys) { error(ERR_OUT_OF_MEMORY, val); }
       all_keys[0] = TUPLE_MD;
       all_keys[1] = addr[1];
 
@@ -835,6 +835,7 @@ SNAKEVAL getDictKeys(SNAKEVAL val) {
     if ((addr[0] & APPEND_MD_MASK) == APPEND_MD) {
       int num_entries = addr[1] / 2;
       SNAKEVAL *all_keys = malloc(sizeof(SNAKEVAL) * (num_entries));
+      if (!all_keys) { error(ERR_OUT_OF_MEMORY, val); }
       all_keys[0] = TUPLE_MD;
       all_keys[1] = addr[1];
 

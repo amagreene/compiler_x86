@@ -108,8 +108,17 @@ let oom =
       "let foo = (lambda (x, y): (x, y)) in foo(3, 4)" "" "out of memory";
     tgcerr "oomgc_lambda_fail" (2 + builtins_size) "let x = (lambda (z): z) in x(3)" ""
       "out of memory";
-    tgc "oomgc_lambda_pass" (4 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3" 
-    ]
+    tgc "oomgc_lambda_pass" (4 + builtins_size) "let x = (lambda (z): z) in x(3)" "" "3";
+    tgc "oomgc_string" (4 + builtins_size) "~hi~" "" "~hi~";
+    tgcerr "oomgc_string_err" (3 + builtins_size) "~hi~" "" "out of memory";
+    tgc "oomgc_format_string" (8 + builtins_size) "let x= ~hi~ in ~<x>~" "" "~hi~";
+    tgcerr "oomgc_format_string_err" (7 + builtins_size) "let x= ~hi~ in ~<x>~" "" "out of memory";
+    tgc "oomgc_tuple_w_string" (16 + builtins_size) "(~hi~, ~hello~)" "" "(~hi~, ~hello~)";
+    tgcerr "oomgc_tuple_w_string_err" (15 + builtins_size) "(~hi~, ~hello~)" "" "out of memory";
+    tgc "oomgc_empty_dict" (4 + builtins_size) "{}" "" "{}";
+    tgcerr "oomgc_empty_dict_err" (3 + builtins_size) "{}" "" "out of memory";
+    tgc "oomgc_dict_w_contents" (8 + builtins_size) "{~hi~: 3}" "" "{~hi~: 3}";
+    tgcerr "oomgc_dict_w_contents_err" (7 + builtins_size) "{~hi~: 3}" "" "out of memory" ]
 ;;
 
 let input =
@@ -179,18 +188,21 @@ let suite_equal =
            "let t = (3, 1, 2) in let y = (t, 1, 2) in let _ = t[0] := y in equal(y, t)" "" "true";
          (* string equality *)
          t "equal_str_true" "equal(~hi~, ~hi~)" "" "true";
-         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false"; 
+         t "equal_str_false" "equal(~hi~, ~hello~)" "" "false";
+         t "equal_str_format" "let x = ~hi~ in equal(~<x>~, ~hi~)" "" "true";
+         t "equal_str_format_wrong" "let x = ~hi~ in equal(~<x>~, ~lo~)" "" "false";
+         t "equal_str_format_part" "let x = ~hi~ in equal(~hi <x>~, ~hi hi~)" "" "true";
+         t "equal_str_format_part_err" "let x = ~hi~ in equal(~hi <x>~, ~hi lo~)" "" "false";
          (* dictionary equality *)
          t "equal_dict_empty" "equal({}, {})" "" "true";
          t "equal_dict_1key" "equal({~hi~: 1}, {~hi~: 1})" "" "true";
          t "equal_dict_2key" "equal({~hi~: 1, ~hello~: 2}, {~hi~: 1, ~hello~: 2})" "" "true";
-         t "equal_dict_key_diff_val" "equal({~hi~: 0, ~hello~: 0}, {~hi~: 1, ~hello~: 1})" "" "false";
+         t "equal_dict_key_diff_val" "equal({~hi~: 0, ~hello~: 0}, {~hi~: 1, ~hello~: 1})" ""
+           "false";
          t "equal_dict_subset1" "equal({~hi~: 0, ~hello~: 0}, {~hi~: 0})" "" "false";
          t "equal_dict_subset2" "equal({~hi~: 0, ~hello~: 0}, {~hello~: 0})" "" "false";
-         t "equal_dict_misordered" "equal({~hi~: 0, ~hello~: 0}, {~hello~: 0, ~hi~: 0})" "" "true";
-
-
-         ]
+         t "equal_dict_misordered" "equal({~hi~: 0, ~hello~: 0}, {~hello~: 0, ~hi~: 0})" "" "true"
+       ]
 ;;
 
 let suite_print =
@@ -623,8 +635,10 @@ let suite_string =
            "~privet hi hola ciao~";
          t "equal_str_true_w_var" "let x = ~hi~ in equal(~hi~, ~<x>~)" "" "true";
          t "equal_str_false_w_var" "let x = ~hello~ in equal(~hi~, ~<x>~)" "" "false";
-         terr "str_only_char" "let x = (1, 2) in ~<x>~" "" "string must be made of characters. Got invalid character with value: (1, 2)";
-         t "str_only_char_valid" "let x = toString((1, 2)) in ~I have the list <x>~" "" "~I have the list (1, 2)~";
+         terr "str_only_char" "let x = (1, 2) in ~<x>~" ""
+           "string must be made of characters. Got invalid character with value: (1, 2)";
+         t "str_only_char_valid" "let x = toString((1, 2)) in ~I have the list <x>~" ""
+           "~I have the list (1, 2)~";
          (* toString *)
          t "tostring_int" "toString(4)" "" "~4~";
          t "tostring_true" "toString(true)" "" "~true~";
@@ -645,7 +659,21 @@ let suite_string =
          terr "concat_type_error1" "true @ ~meow~" "" "cannot concatenate non-string true";
          terr "concat_type_error2" "~true~ @ 3" "" "cannot concatenate non-string 3";
          terr "concat_type_error3" "(1, 2, 3) @ ~3~" "" "cannot concatenate non-string (1, 2, 3)";
-         terr "concat_str_dict_error" "~meow~ @ {}" "" "cannot concatenate non-string {}" ]
+         terr "concat_str_dict_error" "~meow~ @ {}" "" "cannot concatenate non-string {}";
+         (* strings in tuple / lambda / ifs*)
+         t "str_in_tuple" "let x = (~hi~, ~hello~) in x[1]" "" "~hello~";
+         t "str_in_lambda" "let x = (lambda(y): y @ ~ world~) in x(~hello~)" "" "~hello world~";
+         terr "str_in_lambda_err" "let x = (lambda(y): y @ ~ world~) in x(2)" ""
+           "cannot concatenate non-string 2";
+         t "str_in_lambda_and_tuple"
+           "let z = ~ hello~ in let x = (lambda(y): (y, z)) in x(~hi~)[0] @ x(~hi~)[1]" ""
+           "~hi hello~";
+         t "str_in_if_str"
+           "let z = ~ hello~ in let x = (lambda(y): if (isstring(y)): y @ z else: y + z) in x(~hi~)"
+           "" "~hi hello~";
+         terr "str_in_if_num"
+           "let z = ~ hello~ in let x = (lambda(y): if (isstring(y)): y @ z else: y + z) in x(3)" ""
+           "arithmetic expected a number, got ~ hello~" ]
 ;;
 
 let suite_dict =
@@ -653,6 +681,8 @@ let suite_dict =
   >::: [ (* creating a dictionary *)
          terr "invalid_dict" "{~hi~: 3, ~hi~: 5}" ""
            "dictionary contains duplicate keys of value: ~hi~";
+         terr "invalid_dict_bad_key" "{3: 5, 7: ~hello~}" ""
+           "dictionary keys must be strings, got key 3";
          t "dict_empty" "{}" "" "{}";
          t "dict_len_2" "{~hi~: 3, ~hello~: 4}" "" "{~hi~: 3, ~hello~: 4}";
          t "dict_len_4" "{~hi~: 3, ~hello~: 4, ~bye~: 5, ~goodbye~: 1000}" ""
@@ -667,10 +697,11 @@ let suite_dict =
          t "length_dict_basic" "let x = {~hi~: 3, ~hello~: 4} in length(x)" "" "2";
          t "length_empty_dict" "let x = {} in length(x)" "" "0";
          t "length_append_dict1"
-         "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in length(x)" "" "3";
-        t "length_append_dict2"
-         "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in \
-          length(x)" "" "4";
+           "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in length(x)" "" "3";
+         t "length_append_dict2"
+           "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in \
+            length(x)"
+           "" "4";
          (* using keys to access dictionary values *)
          t "get_val_in_dict" "let x = {~hi~: 3, ~hello~: 4} in x[~hi~]" "" "3";
          terr "err_key_missing" "let x = {~hi~: 3, ~hello~: 4} in x[~bye~]" ""
@@ -700,16 +731,34 @@ let suite_dict =
          t "setdict_equal"
            "let x = {~hi~: 3, ~hello~: 4} in let value0 = x[~bye~] := 3 in let y = {~hi~: 3, \
             ~hello~: 4, ~bye~: 3} in equal(y, x)"
-           "" "true";  
-
-           t "keys0" "keys({})" "" "()";
-           t "keys1" "keys({~hi~: 3, ~hello~: 2})" "" "(~hi~, ~hello~)";
-           t "keys2" "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in keys(x)" ""
+           "" "true";
+         (* getting dict keys *)
+         t "keys0" "keys({})" "" "()";
+         t "keys1" "keys({~hi~: 3, ~hello~: 2})" "" "(~hi~, ~hello~)";
+         t "keys2" "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in keys(x)" ""
            "(~hi~, ~hello~, ~bye~)";
-           t "keys3"
-           "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in keys(x)" ""
-           "(~hi~, ~hello~, ~bye~, ~adios~)";
-           ]
+         t "keys3"
+           "let x = {~hi~: 3, ~hello~: 4} in let _ = x[~bye~] := 3 in let _ = x[~adios~] := 124 in \
+            keys(x)"
+           "" "(~hi~, ~hello~, ~bye~, ~adios~)";
+         (* dict with tuples / dict / lambdas / ifs *)
+         t "dict_in_tuple" "let x = ({~hi~: 3}, {~hello~: 4}) in x[0][~hi~]" "" "3";
+         t "dict_in_lambda" "let x = (lambda(y): keys(y)) in x({~hello~: {~hi~: 4}})" ""
+           "(~hello~,)";
+         terr "dict_in_lambda_err" "let x = (lambda(y): keys(y)) in x(~hello~)" ""
+           "expected a dictionary, got ~hello~";
+         t "dict_in_lambda_and_tuple"
+           "let z = ~ hello~ in let x = (lambda(y): {y: z}) in x(~hi~)[~hi~]" "" "~ hello~";
+         terr "dict_in_lambda_and_tuple_err"
+           "let z = ~ hello~ in let x = (lambda(y): {y: z}) in x(3)[~hi~]" ""
+           "dictionary keys must be strings, got key 3";
+         t "dict_in_if"
+           "let z = ~ hello~ in let x = (lambda(y): if (isdict(y)): keys(y) else: y + z) in \
+            x({~hi~: 3})"
+           "" "(~hi~,)";
+         terr "dict_in_if_num"
+           "let z = ~ hello~ in let x = (lambda(y): if (isdict(y)): keys(y) else: y + z) in x(3)" ""
+           "arithmetic expected a number, got ~ hello~" ]
 ;;
 
 let suite_prim1 =
@@ -1055,21 +1104,20 @@ let temp_suite =
 let () =
   run_test_tt_main
     ( "all_tests"
-    >::: [ 
-      unit_test_suite;
-      suite_print;
-      suite_string;
-      suite_dict;
-      unit_test_suite;
-      suite_equal;
-      suite_lambda;
-      suite_tuple;
-      suite_check_type;
-      suite_prim1;
-      suite_prim2;
-      suite_if;
-      suite_well_formed;
-      suite_function;
+    >::: [ unit_test_suite;
+           suite_print;
+           suite_string;
+           suite_dict;
+           unit_test_suite;
+           suite_equal;
+           suite_lambda;
+           suite_tuple;
+           suite_check_type;
+           suite_prim1;
+           suite_prim2;
+           suite_if;
+           suite_well_formed;
+           suite_function
            (* TODO: BROKEN *)
            (* broken_suite; *)
            (* suite_gc  *) ] )

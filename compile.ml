@@ -2243,7 +2243,8 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                 (fun (key, value) flattened_list -> key :: value :: flattened_list)
                 key_values [],
               List.map (fun (key, _) -> key) key_values,
-              dict_md, 3 )
+              dict_md,
+              3 )
         | _ -> raise (InternalCompilerError "impossible")
       in
       let og_heap_thing_size = List.length key_items in
@@ -2356,11 +2357,34 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
                 in
                 current_instr @ isChar @ check_char_result @ isStr @ check_str_result
                 @ mov_char_in_str
-            | _ ->
+            | CDict _ ->
+                let list_elem_tag = get_imm_tag list_val in
+                let move_val_label = sprintf "move_val_%d" list_elem_tag in
+                current_instr
+                @ [ (* check if we're at an even index*)
+                    IMov (Reg scratch_reg, Reg R8);
+                    IAnd (Reg scratch_reg, Const 1L);
+                    ICmp (Reg scratch_reg, Const 0L);
+                    IJne (Label move_val_label) ]
+                (* if even, check that key is a string *)
+                @ compile_cexpr
+                    (CPrim1 (IsString, list_val, tag))
+                    overall_env current_env num_args is_tail
+                @ [ IMov (Reg RSI, compiled_val);
+                    IMov (Reg scratch_reg, const_true);
+                    ICmp (Reg scratch_reg, Reg RAX);
+                    IJne (Label err_key_not_str);
+                  (* if key is a string or we have a value, then move it to the proper place*)
+                    ILabel move_val_label;
+                    IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
+                    IMov (Sized (QWORD_PTR, RegOffsetReg (heap_reg, R8, word_size, 0)), Reg R11);
+                    IAdd (Reg R8, Const 1L) ]
+            | CTuple _ ->
                 current_instr
                 @ [ IMov (Reg R11, Sized (QWORD_PTR, compiled_val));
                     IMov (Sized (QWORD_PTR, RegOffsetReg (heap_reg, R8, word_size, 0)), Reg R11);
-                    IAdd (Reg R8, Const 1L) ] )
+                    IAdd (Reg R8, Const 1L) ]
+            | _ -> raise (InternalCompilerError "impossible") )
           [] all_items
       in
       let add_append_ptr_and_padding =
@@ -2374,8 +2398,7 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
               (* add the padding*)
               IMov (Reg scratch_reg, Const (Int64.of_int padding));
               IMul (Reg scratch_reg, Const (Int64.of_int word_size));
-              IAdd (Reg heap_reg, Reg scratch_reg);
-               ]
+              IAdd (Reg heap_reg, Reg scratch_reg) ]
         | CDict _ ->
             [ (* move the null pointer as the append pointer in a dictionary *)
               IMov (Reg scratch_reg, RegOffset (size_index, heap_reg));
@@ -2403,17 +2426,14 @@ and compile_cexpr (e : tag cexpr) overall_env current_env num_args is_tail =
           IMov (Reg R10, heap_bottom);
           ICmp (Reg R11, Reg R10);
           IMov (Reg RSI, Const (Int64.of_int (mov_r15_val * 2)));
-          IJg (Label err_out_of_memory) ]
+          IJge (Label err_out_of_memory) ]
       in
-      let postlude =
-        [ IMov (Reg RAX, Reg heap_reg);
-          IAdd (Reg RAX, HexConst heap_tag) ]
-      in 
-      let check_valid_dict = (
-        match e with 
-        | CDict _ -> native_call (Label "?checkValidDict") [(Reg RAX)]
+      let postlude = [IMov (Reg RAX, Reg heap_reg); IAdd (Reg RAX, HexConst heap_tag)] in
+      let check_valid_dict =
+        match e with
+        | CDict _ -> native_call (Label "?checkValidDict") [Reg RAX]
         | _ -> []
-      ) in 
+      in
       garbage_collection @ checking_out_of_mem @ header_instr @ create_list_instr @ postlude
       @ add_append_ptr_and_padding @ check_valid_dict
   | CGetItem (tuple, index, _) ->
